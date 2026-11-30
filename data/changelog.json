@@ -1,4 +1,32 @@
 [
+    {
+        "version": "0.59.0",
+        "title": "Visual novo e ARAM",
+        "items": [
+            "ARAM e Desordem reconhecidos também pelo mapa, não só pelo nome do modo.",
+            "Configurações novas: busca, salvamento na hora e Desfazer. O pool não se perde mais.",
+            "Champ select novo: times por rota, lista única e build mais direta.",
+            "Arraste os painéis do overlay numa miniatura da tela. O status no Discord saiu."
+        ],
+        "en": {
+            "title": "New look and ARAM",
+            "items": [
+                "ARAM and Mayhem are now detected by the map too, not only by mode name.",
+                "New Settings: search, instant save and Undo. Your pool no longer gets lost.",
+                "New champ select: teams by lane, one list and a clearer build.",
+                "Drag overlay panels on a mini screen. Discord status was removed."
+            ]
+        },
+        "es": {
+            "title": "Nuevo aspecto y ARAM",
+            "items": [
+                "ARAM y Caos se detectan también por el mapa, no solo por el nombre.",
+                "Configuración nueva: búsqueda, guardado al instante y Deshacer. Tu pool ya no se pierde.",
+                "Selección nueva: equipos por línea, una sola lista y build más directa.",
+                "Arrastra los paneles en una pantalla en miniatura. Se quitó el estado de Discord."
+            ]
+        }
+    },
   {
     "version": "0.58.1",
     "title": "Sem sugerir peça já usada",

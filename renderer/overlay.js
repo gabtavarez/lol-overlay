@@ -178,19 +178,17 @@ window.overlay.onSpellMark(({ index, spell }) => {
 });
 
 function defaults() {
-  const y = Math.round(window.innerHeight * 0.3);
-  return { buys: { x: 18, y, scale: 1 }, info: { x: 18, y: y + 420, scale: 1 }, gold: { x: window.innerWidth - 300, y, scale: 1 }, timers: { x: window.innerWidth - 300, y: Math.max(10, y - 250), scale: 1 }, kit: { x: 362, y: Math.max(10, y - 170), scale: 1 }, goals: { x: 362, y: y + 10, scale: 1 }, coach: { x: Math.round(window.innerWidth / 2 - 160), y: 12, scale: 1 } };
+  return SettingsLogic.panelDefaults(window.innerWidth, window.innerHeight, globalScale());
 }
 
 /** Tamanho geral do overlay: "auto" acompanha a resolução (1080p = 100%, 1440p ≈ 133%), ou o valor escolhido. */
 let sizeSetting = 'auto';
 function globalScale() {
-  if (sizeSetting !== 'auto') return Number(sizeSetting) || 1;
-  return Math.min(1.6, Math.max(0.9, (window.screen && window.screen.height ? window.screen.height : window.innerHeight) / 1080));
+  return SettingsLogic.overlayScale(sizeSetting, window.screen && window.screen.height ? window.screen.height : window.innerHeight);
 }
 
 function apply(name) {
-  const p = panels[name] || defaults()[name];
+  const p = SettingsLogic.fitPanel(panels[name] || defaults()[name], name, { w: window.innerWidth, h: window.innerHeight, size: globalScale() });
   const el = boxes[name];
   el.style.left = `${p.x}px`;
   el.style.top = `${p.y}px`;

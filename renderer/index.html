@@ -6,6 +6,8 @@
         content="default-src 'none'; font-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://cmsassets.rgpub.io data:; style-src 'self'; script-src 'self'; frame-src 'self' file:">
   <title>Nexo</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="select.css">
 </head>
 <body>
   <header id="bar">
@@ -137,57 +139,39 @@
       </section>
     </main>
 
-    <!-- Champ select -->
+
+    <!-- Champ select (selectView.js) -->
     <main id="select" class="view" hidden>
-      <div id="sel-head" class="page-head">
-        <div>
-          <div class="eyebrow"><span id="selRole"></span> <span id="turn" class="turn" hidden></span></div>
-          <h1 id="sel-title">Champ select</h1>
-        </div>
-        <div class="draft">
-          <div id="team" class="draft-team"></div>
-          <span class="vs">VS</span>
-          <div id="selEnemies" class="draft-team"></div>
+      <div class="cs-top">
+        <h1 id="sel-title">Champ select</h1>
+        <p id="selRole"></p>
+        <div class="cs-links">
+          <button id="opggAllies" class="link" type="button">OP.GG do seu time</button>
+          <button id="opggEnemies" class="link" type="button" hidden>OP.GG dos inimigos</button>
         </div>
       </div>
       <div id="sel-tilt" class="tilt-banner" hidden></div>
-      <div class="draft-links">
-        <button id="opggAllies" class="link" type="button">OP.GG do seu time</button>
-        <button id="opggEnemies" class="link" type="button" hidden>OP.GG dos inimigos</button>
-        <span id="enemy-roles" class="muted small"></span>
-      </div>
-
-      <section class="card dmg-card" id="dmg-comp" hidden>
-        <div class="card-h"><h2>Composição de dano</h2><span class="muted small">AD · AP · verdadeiro, pelos campeões escolhidos</span></div>
-        <div id="dmg-body" class="dmg-body"></div>
-      </section>
-
+      <section id="cs-board" class="cs-board" aria-label="Times por rota"></section>
       <div class="select-grid" id="select-grid">
-        <div class="col" id="select-left">
-          <section class="card" id="picks-card">
-            <div class="card-h"><h2>Sugestões para você</h2></div>
-            <div id="picks" class="list"></div>
-            <div id="pickNotes" class="muted small pad notes"></div>
-          </section>
-          <section class="card" id="bans" hidden>
-            <div class="card-h"><h2>Sugestões de ban</h2></div>
-            <div id="ban-row" class="list"></div>
-          </section>
-        </div>
-        <section class="card" id="guide">
+        <section id="select-left">
+          <div id="cs-list-h"><h2 id="cs-list-title"></h2></div>
+          <div id="cs-list" role="listbox"></div>
+          <div id="pickNotes"></div>
+          <p id="cs-msg" role="status"></p>
+        </section>
+        <section id="guide">
           <div class="guide-h">
             <div id="guide-ico" class="guide-ico"></div>
             <div class="guide-title-wrap">
               <h2 id="guide-title">Guia do campeão</h2>
-              <div id="guide-why" class="muted small"></div>
+              <div id="imp-msg" class="imp-msg" role="status"></div>
+              <div id="guide-why"></div>
             </div>
-            <div id="guide-tabs" class="seg" hidden></div>
             <div class="guide-actions">
-              <button id="imp-items" class="btn ghost" disabled>Só itens</button>
-              <button id="imp-all" class="btn primary" disabled>Importar build</button>
+              <button id="imp-items" class="btn ghost" type="button" disabled>Só itens</button>
+              <button id="imp-all" class="btn primary" type="button" disabled>Importar build</button>
             </div>
           </div>
-          <div id="imp-msg" class="imp-msg g-impmsg"></div>
           <div id="guide-body"></div>
         </section>
       </div>
@@ -374,137 +358,28 @@
       </div>
     </main>
 
-    <!-- Configurações -->
+    <!-- Configurações (conteúdo em settingsView.js) -->
     <main id="settings" class="view" hidden>
-      <div class="page-head">
-        <div><div class="eyebrow">Ajustes</div><h1>Configurações</h1></div>
+      <div class="st-side">
+        <h1>Configurações</h1>
+        <input id="st-find" type="text" placeholder="Buscar ajuste" aria-label="Buscar ajuste" autocomplete="off" spellcheck="false">
+        <nav id="st-nav" aria-label="Configurações"></nav>
       </div>
-      <section class="card pad-all">
-        <h2>Overlays em partida</h2>
-        <p class="muted small">Escolha o que aparece quando você segura TAB. Arraste cada painel pelo título para mudar de lugar e pelo canto para mudar o tamanho.</p>
-        <div id="ov-list" class="ov-list"></div>
-      </section>
-      <div class="grid-2">
-        <section class="card pad-all">
-          <h2>Recomendação de pick</h2>
-          <p class="muted small">Peso de cada critério (sinais sem dados são ignorados).</p>
-          <label class="slider">Maestria e histórico <input type="range" id="w-mastery" min="0" max="100"><output id="o-mastery"></output></label>
-          <label class="slider">Meta (tier da rota) <input type="range" id="w-meta" min="0" max="100"><output id="o-meta"></output></label>
-          <label class="slider">Counters <input type="range" id="w-counter" min="0" max="100"><output id="o-counter"></output></label>
-          <label class="slider">Sinergia com aliados <input type="range" id="w-synergy" min="0" max="100"><output id="o-synergy"></output></label>
-          <label class="slider">Composição (AD/AP) <input type="range" id="w-comp" min="0" max="100"><output id="o-comp"></output></label>
-          <label class="field">Rota
-            <select id="set-role">
-              <option value="top">Topo</option>
-              <option value="jungle">Selva</option>
-              <option value="middle">Meio</option>
-              <option value="bottom">Atirador</option>
-              <option value="utility">Suporte</option>
-            </select>
-          </label>
-          <div class="field">Meu pool nesta rota
-            <input type="hidden" id="set-pool">
-            <div id="set-pool-pick"></div>
-          </div>
-          <div class="field">Nunca sugerir
-            <input type="hidden" id="set-blacklist">
-            <div id="set-blacklist-pick"></div>
-          </div>
-        </section>
-        <section class="card pad-all">
-          <h2>Builds e app</h2>
-          <label class="field">Elo das builds (OP.GG)
-            <select id="set-tier">
-              <option value="AUTO">Automático (o seu elo)</option>
-              <option value="ALL">Todos os elos</option>
-              <option value="GOLD">Ouro</option>
-              <option value="PLATINUM_PLUS">Platina+</option>
-              <option value="EMERALD_PLUS">Esmeralda+</option>
-              <option value="DIAMOND_PLUS">Diamante+</option>
-              <option value="MASTER_PLUS">Mestre+</option>
-              <option value="CHALLENGER">Desafiante</option>
-            </select>
-          </label>
-          <label class="field">Sua rota principal
-            <select id="set-mainrole">
-              <option value="">Automática (pelo seu histórico)</option>
-              <option value="top">Topo</option>
-              <option value="jungle">Selva</option>
-              <option value="middle">Meio</option>
-              <option value="bottom">Atirador</option>
-              <option value="utility">Suporte</option>
-            </select>
-          </label>
-          <label class="field">Seu Riot ID (histórico do OP.GG sem o cliente aberto)
-            <input type="text" id="set-riotid" placeholder="Nome#TAG" maxlength="42">
-          </label>
-          <label class="field">Idioma
-            <select id="set-lang"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
-          </label>
-          <div class="field">Flash ao importar feitiços
-            <div id="set-flash" class="flash-pick" role="group" aria-label="Tecla do Flash"></div>
-          </div>
-          <label class="field">Overlay em partida
-            <select id="set-overlay-mode">
-              <option value="tab">Só enquanto seguro TAB</option>
-              <option value="always">Sempre visível</option>
-            </select>
-          </label>
-          <label class="field">Tamanho do overlay
-            <select id="set-overlay-size">
-              <option value="auto">Automático (pela resolução da tela)</option>
-              <option value="0.9">90%</option>
-              <option value="1">100%</option>
-              <option value="1.15">115%</option>
-              <option value="1.3">130%</option>
-              <option value="1.5">150%</option>
-            </select>
-          </label>
-          <label class="check"><input type="checkbox" id="set-import"> Importar runas, feitiços e itens ao travar o campeão</label>
-          <label class="check"><input type="checkbox" id="set-startup"> Iniciar com o Windows <span class="muted small">(abre minimizado)</span></label>
-          <label class="check"><input type="checkbox" id="set-update"> Atualizar o app automaticamente</label>
-          <label class="check"><input type="checkbox" id="set-errors"> Enviar relatório de erro anônimo <span class="muted small">(só a mensagem do erro, sem nome, Riot ID ou arquivos)</span></label>
-          <label class="check"><input type="checkbox" id="set-accept"> Aceitar a partida automaticamente</label>
-          <label class="check"><input type="checkbox" id="set-remote"> Buscar dados no OP.GG (tier list, builds, counters)</label>
-          <label class="check"><input type="checkbox" id="set-discord"> Mostrar no Discord o que estou jogando <span id="discord-status" class="muted small"></span></label>
-          <label class="field" id="discord-id-field">Application ID do Discord
-            <input type="text" id="set-discord-id" placeholder="ex.: 1234567890123456789" maxlength="22">
-            <span class="muted small">Crie um app chamado "Nexo" em discord.com/developers/applications e cole o Application ID aqui. O Discord precisa estar aberto no PC.</span>
-          </label>
-          <div class="row">
-            <button id="set-save" class="btn primary">Salvar</button>
-            <button id="set-close" class="btn ghost">Fechar</button>
-          </div>
-          <p id="set-msg" class="muted small"></p>
-          <h2 class="mt">Ferramentas</h2>
-          <div class="row">
-            <button id="set-move" class="btn ghost">Mover overlay</button>
-            <button id="set-test" class="btn ghost">Testar overlay</button>
-            <button id="set-update-now" class="btn ghost">Verificar atualização</button>
-            <button id="set-diag" class="btn ghost">Diagnóstico</button>
-            <button id="set-net" class="btn ghost">Testar conexões</button>
-            <button id="set-folder" class="btn ghost">Pasta de dados</button>
-            <button id="set-whatsnew" class="btn ghost">Novidades</button>
-            <button id="set-tour" class="btn ghost">Tutorial rápido</button>
-          </div>
-          <div class="row">
-            <button id="set-clear-app" class="btn ghost">Apagar conjuntos de itens do app</button>
-            <button id="set-clear-all" class="btn ghost danger">Apagar todos os conjuntos de itens</button>
-            <span id="clear-msg" class="muted small"></span>
-          </div>
-          <div id="net-test" class="net-test" hidden></div>
-          <div id="diag" class="diag" hidden></div>
-          <p class="muted small">Overlay: segure TAB em partida e arraste o título do painel (mover) ou o canto (redimensionar). Seu meta.json (pasta de dados) sempre vence os dados da internet.</p>
-        </section>
-      </div>
+      <div id="st-body" class="st-body"></div>
     </main>
   </div>
+
+  <div id="st-toast" class="st-toast" role="status"><span id="st-toast-text"></span><button id="st-undo" type="button" hidden>Desfazer</button></div>
 
   <script src="i18n.js"></script>
   <script src="locales/en.js"></script>
   <script src="locales/es.js"></script>
   <script src="icons.js"></script>
   <script src="common.js"></script>
+  <script src="settingsLogic.js"></script>
+  <script src="selectLogic.js"></script>
+  <script src="selectView.js"></script>
   <script src="renderer.js"></script>
+  <script src="settingsView.js"></script>
 </body>
 </html>

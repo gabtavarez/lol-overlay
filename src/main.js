@@ -45,7 +45,6 @@ const { predictRoles, roleIndex } = require('./roles');
 const { championFit, mainRoleOf } = require('./fit');
 const { applyBlind } = require('./blind');
 const { diffChampion, verdict } = require('./patchDiff');
-const { createDiscordRpc, activityFor } = require('./discord');
 const { createPatchNotes } = require('./patchNotes');
 const profileView = require('./profileView');
 const { tweakForMatchup, describeChanges } = require('./matchupTweaks');
@@ -162,27 +161,14 @@ function publish() {
     send('state', lastState);
   }
   updateOverlayVisibility();
-  updatePresence();
+  rememberRank();
 }
 
-/* Discord Rich Presence: o que você está fazendo no LoL, no seu perfil do Discord. */
-let rpc = null;
-let gameStart = null;
+/** Último elo visto no cliente: mantém o elo automático das builds quando o perfil não está carregado. */
 let lastRank = null;
-function updatePresence() {
-  if (!rpc || !settings) return;
+function rememberRank() {
   const sum = lcuState.home && lcuState.home.summoner;
   if (sum && sum.rank) lastRank = sum.rank;
-  if (liveState.phase === 'ingame') {
-    if (!gameStart) gameStart = Date.now() - (liveState.gameTime || 0) * 1000;
-  } else gameStart = null;
-  rpc.set(activityFor({ live: liveState, lcu: lcuState, rank: lastRank, version: dd && dd.version, gameStart }));
-}
-function configurePresence() {
-  if (!rpc) return;
-  const s = settings.get();
-  rpc.configure(Boolean(s.discordRpc), s.discordClientId || '');
-  updatePresence();
 }
 
 /* ---------- janelas ---------- */
@@ -215,7 +201,8 @@ function lockDownWindow(win) {
   wc.on('devtools-opened', () => { if (!DEVTOOLS_ALLOWED) wc.closeDevTools(); });
   wc.on('will-navigate', (event) => event.preventDefault());
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.setVisualZoomLevelLimits(1, 1);
+  // antes da página carregar ainda não existe frame e a chamada é rejeitada
+  wc.once('did-finish-load', () => { wc.setVisualZoomLevelLimits(1, 1).catch(() => {}); });
 }
 
 /** Iniciar com o Windows: abre minimizado na barra de tarefas (argumento --hidden). */
@@ -1356,7 +1343,11 @@ function decorateLive(state) {
   return state;
 }
 
+let lastModeLog = '';
 function prefetchInGame(state, me, opp) {
+  // diagnóstico: modo e mapa que a Live API informou, e o que o app entendeu (uma linha por partida/mudança)
+  const modeSig = `modo=${state.gameMode || '?'} mapa=${state.mapNumber || '?'} detectado=${state.modeKind || 'rift'} rota=${state.myRole || '-'}`;
+  if (modeSig !== lastModeLog) { lastModeLog = modeSig; logger.log(`partida: ${modeSig}`); }
   const region = currentRegion();
   const targets = scoutTargets(state);
   if (targets.some((t) => !t.riotId)) resolveEnemyIds(state).then(() => liveEngine.tick());
@@ -1818,11 +1809,11 @@ function registerIpc() {
 
   ipcMain.handle('diag:get', () => ({
     version: app.getVersion(),
+    ddVersion: dd ? dd.version : null,
     hook: { ...hook, lastKeyAgoMs: hook.lastKeyAt ? Date.now() - hook.lastKeyAt : null },
     logFile: logger.file,
     tabDown,
     live: { phase: liveState.phase, reason: liveState.reason || '' },
-    discord: rpc ? rpc.status() : 'off',
     client: lcuState.client || lcuState.phase,
     overlay: {
       visible: Boolean(overlayWin && overlayWin.isVisible()),
@@ -1840,7 +1831,6 @@ function registerIpc() {
     if (next.language !== before) { setTimeout(() => { app.relaunch(); app.exit(0); }, 300); return next; }
     send('settings-changed', next);
     updateOverlayVisibility();
-    configurePresence();
     if (lcuEngine) lcuEngine.tick();
     return next;
   });
@@ -1895,10 +1885,8 @@ app.whenReady().then(() => {
 
   elo = createEloTracker({ dir: userData });
   meraki = createMeraki({ cacheDir: path.join(userData, 'meraki') });
-  rpc = createDiscordRpc({ log: (m) => logger.log(m) });
   skinCatalog = profileView.createSkinCatalog({ fetchImpl: netFetch, version: () => (dd && dd.version) || '', cacheDir: path.join(userData, 'cdragon'), log: (m) => logger.log(m), lang: (DD_LANG[appLang()] || 'pt_BR').toLowerCase() });
   patchNotes = createPatchNotes({ cacheDir: path.join(userData, 'patchnotes'), resolve: (n, k) => resolveEntity(n, k), log: (m) => logger.log(m), locale: { pt: 'pt-br', en: 'en-us', es: 'es-mx' }[appLang()] || 'pt-br' });
-  configurePresence();
   recorder = createRecorder({ dir: userData, dd: () => dd, log: (m) => logger.log(m) });
   remote = createRemoteData({
     cacheDir: path.join(userData, 'remote'),
@@ -1914,8 +1902,14 @@ app.whenReady().then(() => {
   registerIpc();
   if (!USE_MOCK) startTabHook();
   else overlayAlways = true;
-  // teste visual na abertura: se você vê este painel, a janela do overlay funciona
-  overlayWin.webContents.once('did-finish-load', () => setTimeout(() => previewOverlay(4000), 600));
+  // teste visual só na primeira abertura: se você vê este painel, a janela do overlay funciona (depois, pelo botão Testar overlay)
+  if (!settings.get().overlayTested) {
+    const firstRun = !settings.get().lastSeenVersion && !settings.get().onboarded;
+    if (!firstRun) settings.update({ overlayTested: true }); // já usava o app
+    else if (!START_HIDDEN) {
+      overlayWin.webContents.once('did-finish-load', () => setTimeout(() => { previewOverlay(4000); settings.update({ overlayTested: true }); }, 600));
+    }
+  }
 
   liveEngine = createEngine({
     baseUrl: LIVE_URL,
@@ -1992,7 +1986,6 @@ app.whenReady().then(() => {
 app.on('will-quit', () => {
   quitting = true;
   globalShortcut.unregisterAll();
-  if (rpc) rpc.stop();
   if (remote && remote.flushSync) remote.flushSync();
   try { require('uiohook-napi').uIOhook.stop(); } catch { /* hook não iniciado */ }
   if (keyPoller) keyPoller.kill();

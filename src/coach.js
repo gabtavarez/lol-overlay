@@ -10,6 +10,7 @@ const { curveOf } = require('./power');
 const { targetsFor } = require('./goals');
 const { isBoots } = require('./buys');
 const { t: tr, spellName } = require('./i18n');
+const { detectMode } = require('./gameMode');
 
 const mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 const SPELL_PT = { SummonerFlash: 'Flash', SummonerDot: 'Incendiar', SummonerHeal: 'Curar', SummonerBarrier: 'Barreira', SummonerExhaust: 'Exaustão', SummonerBoost: 'Purificar', SummonerHaste: 'Fantasma', SummonerTeleport: 'Teleporte' };
@@ -54,7 +55,7 @@ const KEY_LEVELS = [2, 3, 6, 11, 16];
 function laneCoach(state, ctx = {}) {
   if (!state || state.phase !== 'ingame' || !state.me) return null;
   const mode = String(state.gameMode || '').toUpperCase();
-  if (mode && mode !== 'CLASSIC') return null;
+  if ((mode && mode !== 'CLASSIC') || detectMode(state)) return null;
   const { dd, marks = {}, tier, role } = ctx;
   const t = state.gameTime || 0;
   const me = state.me;

@@ -51,11 +51,10 @@
   },
   "buildTier": "AUTO",
   "lastSeenVersion": "",
-  "discordRpc": false,
-  "discordClientId": "",
   "language": "pt",
   "errorReports": false,
   "startWithWindows": false,
   "mainRole": "",
-  "onboarded": false
+  "onboarded": false,
+  "overlayTested": false
 }

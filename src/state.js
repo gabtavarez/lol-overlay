@@ -1,4 +1,5 @@
 const { championIdFromRaw } = require('./ddragon');
+const { detectMode } = require('./gameMode');
 
 /** A Live API às vezes manda objeto/null no lugar de lista (ex.: itens em transição). Nunca quebra. */
 function list(x) {
@@ -108,6 +109,8 @@ function buildState(raw, dd) {
     phase: 'ingame',
     gameTime: Math.floor(gameData.gameTime || 0),
     gameMode: gameData.gameMode || '',
+    mapNumber: Number(gameData.mapNumber) || 0,
+    modeKind: detectMode(gameData),
     assets: { version: dd ? dd.version : null },
     me: myState,
     allies,

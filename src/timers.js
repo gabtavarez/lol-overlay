@@ -1,3 +1,4 @@
+const { detectMode } = require('./gameMode');
 /**
  * Timers de objetivos a partir dos eventos da Live API (aproximados pelas regras atuais do Summoner's Rift).
  * Retorna [{ key, label, at, in }] — `at` em segundos de jogo, `in` = quanto falta (0 = vivo/disponível).
@@ -12,7 +13,7 @@ const BARON_RESPAWN = 6 * 60;
 function objectiveTimers(state) {
   if (!state || state.phase !== 'ingame') return [];
   const mode = String(state.gameMode || '').toUpperCase();
-  if (mode && mode !== 'CLASSIC') return [];
+  if ((mode && mode !== 'CLASSIC') || detectMode(state)) return [];
   const t = state.gameTime || 0;
   const ev = state.events || [];
   const last = (name) => ev.filter((e) => e.name === name).reduce((m, e) => Math.max(m, e.time), -1);

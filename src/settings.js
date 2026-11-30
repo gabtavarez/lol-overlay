@@ -53,16 +53,12 @@ function sanitize(input, base) {
   if ('startWithWindows' in input) out.startWithWindows = input.startWithWindows === true;
   if ('tierMigrated' in input) out.tierMigrated = input.tierMigrated === true;
   if ('mainRole' in input) out.mainRole = ['top', 'jungle', 'middle', 'bottom', 'utility'].includes(input.mainRole) ? input.mainRole : '';
+  if ('overlayTested' in input) out.overlayTested = input.overlayTested === true;
   if ('onboarded' in input) out.onboarded = input.onboarded === true;
   if ('license' in input) out.license = typeof input.license === 'string' && input.license.length <= 4000 ? input.license.trim() : '';
   if ('language' in input) out.language = ['pt', 'en', 'es'].includes(input.language) ? input.language : 'pt';
   if ('flashKey' in input) out.flashKey = input.flashKey === 'D' ? 'D' : 'F';
   if ('lastSeenVersion' in input && /^\d+\.\d+\.\d+$/.test(String(input.lastSeenVersion))) out.lastSeenVersion = String(input.lastSeenVersion);
-  if ('discordRpc' in input) out.discordRpc = input.discordRpc === true;
-  if ('discordClientId' in input) {
-    const id = String(input.discordClientId || '').trim();
-    if (!id || /^\d{15,22}$/.test(id)) out.discordClientId = id;
-  }
 
   const ov = input.overlay;
   if (ov && typeof ov === 'object') {

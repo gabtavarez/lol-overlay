@@ -6,6 +6,7 @@ const { recommend } = require('./recommender');
 const { buyAdvice, createBootMemory, createCommitMemory } = require('./buys');
 const { createAlertTracker } = require('./alerts');
 const { withMatchup } = require('./matchup');
+const { detectMode } = require('./gameMode');
 
 const ROLES = ['top', 'jungle', 'middle', 'bottom', 'utility'];
 
@@ -31,8 +32,8 @@ function createEngine({ baseUrl, getDd, onState, getBuild = () => null, getMatch
       if (state.phase === 'ingame') {
         state.advice = recommend(state);
         const live = String(state.me.position || '').toLowerCase();
-        const gm = String(state.gameMode || '').toUpperCase();
-        state.myRole = gm === 'ARAM' ? 'aram' : gm === 'CHERRY' ? 'arena' : getRoleOverride() || (ROLES.includes(live) ? live : getRoleHint() || '');
+        const kind = detectMode(state); // ARAM/Arena pelo nome do modo ou pelo mapa
+        state.myRole = kind || getRoleOverride() || (ROLES.includes(live) ? live : getRoleHint() || '');
         try {
           const me = { id: state.me.championId };
           const opp = state.laneOpponent ? { id: state.laneOpponent.championId } : null;

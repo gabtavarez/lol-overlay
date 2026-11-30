@@ -3,7 +3,6 @@ window.addEventListener('error', (e) => { try { window.overlay.reportError('rend
 window.addEventListener('unhandledrejection', (e) => { try { const r = e.reason || {}; window.overlay.reportError('renderer', r.message || String(r), r.stack); } catch { /* sem ponte */ } });
 
 translateDom(document.body); // textos fixos do HTML no idioma escolhido
-const WEIGHTS = ['mastery', 'meta', 'counter', 'comp', 'synergy'];
 const STAT_SHARD = { 5001: 'Vida', 5002: 'Armadura', 5003: 'RM', 5005: 'Vel. ataque', 5007: 'Redução de recarga', 5008: 'Força adaptativa', 5010: 'Vel. movimento', 5011: 'Vida', 5013: 'Tenacidade' };
 
 const $ = (id) => document.getElementById(id);
@@ -11,10 +10,9 @@ const els = {
   dot: $('dot'), clock: $('clock'), gear: $('gear'), status: $('status'),
   waiting: $('waiting'), waitingText: $('waiting-text'),
   select: $('select'), game: $('game'), settings: $('settings'),
-  turn: $('turn'), selRole: $('selRole'), picks: $('picks'), pickNotes: $('pickNotes'),
+  selRole: $('selRole'), pickNotes: $('pickNotes'),
   guideTitle: $('guide-title'), guideWhy: $('guide-why'), guideBody: $('guide-body'), impMsg: $('imp-msg'),
-  team: $('team'), selEnemies: $('selEnemies'), opggAllies: $('opggAllies'), opggEnemies: $('opggEnemies'),
-  setRole: $('set-role'), setPool: $('set-pool'), setBlacklist: $('set-blacklist'), setMsg: $('set-msg'),
+  opggAllies: $('opggAllies'), opggEnemies: $('opggEnemies'),
 };
 
 let version = null;
@@ -62,19 +60,6 @@ function goChamp(id, role) {
   openChamp(String(id), ['top', 'jungle', 'middle', 'bottom', 'utility'].includes(role) ? role : null);
 }
 
-function slot(p) {
-  const champName = p.champion ? p.champion.name : '';
-  const known = p.position ? t(ROLE_LABEL[p.position]) : '';
-  const guess = !known && p.predicted ? `${t(ROLE_LABEL[p.predicted])}?` : '';
-  const el = h('div', { class: `dp${p.isMe ? ' me' : ''}` },
-    version && p.champion ? h('img', { src: champIcon(version, p.champion.id), alt: champName }) : h('span', { class: 'ph' }),
-    h('span', { class: `dp-role${guess ? ' guess' : ''}` }, (p.position || p.predicted) ? roleImg(p.position || p.predicted, 'dp-ico') : '', document.createTextNode(guess ? '?' : '')));
-  const flex = p.flex && p.flex.length ? ` · flex: ${p.flex.map((r) => t(ROLE_LABEL[r])).join('/')}` : '';
-  if (p.champion) { el.classList.add('dp-link'); el.addEventListener('click', () => goChamp(p.champion.id, p.position || p.predicted)); }
-  el.title = [champName || t('Escolhendo…'), p.isMe ? t('você') : playerLabel(p), guess ? `${tr('rota prevista ({p}%)', { p: p.confidence })}${flex}` : known].filter(Boolean).join(' · ');
-  return el;
-}
-
 function listRow({ rank, id, name, why, score, selected, onIcon }) {
   const ic = version && id ? h('img', { class: `ic${onIcon ? ' ic-link' : ''}`, src: champIcon(version, id), alt: '' }) : h('span', { class: 'ic' });
   if (onIcon && version && id) {
@@ -94,7 +79,7 @@ async function hoverInClient(id, name, kind) {
   if (kind === 'pick' && me && me.locked) return;
   if (kind === 'ban' && lastState && lastState.action !== 'ban') return;
   const res = await window.overlay.hoverChampion(id, kind);
-  els.impMsg.textContent = res.ok ? (kind === 'ban' ? tr('{name} marcado no cliente para banir (falta travar).', { name }) : tr('{name} marcado no cliente (falta travar).', { name })) : tr('Não consegui marcar {name} no cliente: {err}', { name, err: res.error });
+  $('cs-msg').textContent = res.ok ? (kind === 'ban' ? tr('{name} marcado no cliente para banir (falta travar).', { name }) : tr('{name} marcado no cliente (falta travar).', { name })) : tr('Não consegui marcar {name} no cliente: {err}', { name, err: res.error });
 }
 
 /** Topo com a arte (splash) do campeão atrás do título; sem campeão volta ao topo simples. */
@@ -169,22 +154,6 @@ function brushLoader() {
 /** Vitória só ganha cor quando foge do normal: acima de 53% ou abaixo de 47%. */
 function wrTone(wr) { return wr == null ? '' : wr >= 0.53 ? 'up' : wr < 0.47 ? 'down' : ''; }
 
-function pickCard(c, selected, i = 0) {
-  const card = listRow({ rank: String(i + 1), id: c.id, name: c.name, why: c.reasons.slice(0, 2).join(' · ') || 'Pelos seus dados', score: String(c.score), selected, onIcon: () => goChamp(c.id, lastState && lastState.myPosition) });
-  card.title = `${c.blind ? `${c.blind.text}\n` : ''}${c.reasons.join(' · ')}\n${tr('Clique para marcar no cliente')}`;
-  if (c.blind && c.blind.level === 'safe') {
-    // selo só para a exceção boa (seguro às cegas); o risco fica na dica ao passar o mouse
-    const nm = card.querySelector('.nm');
-    if (nm) nm.append(h('span', { class: 'blind-tag safe', text: 'Seguro às cegas' }));
-  }
-  card.addEventListener('click', () => {
-    chosenId = c.id;
-    if (lastState) renderSelect(lastState);
-    hoverInClient(c.id, c.name, 'pick');
-  });
-  return card;
-}
-
 function renderGuide(state, picks) {
   const mine = state.me && state.me.champion;
   const mineId = mine ? mine.id : null;
@@ -193,7 +162,7 @@ function renderGuide(state, picks) {
   const cand = picks.candidates.find((c) => c.id === pickId);
 
   if (!pickId) {
-    $('guide-tabs').replaceChildren();
+    csGuideKey = '';
     els.guideTitle.textContent = t('Guia do campeão');
     els.guideWhy.textContent = t('Escolha um campeão para ver runas, feitiços e itens.');
     els.guideBody.replaceChildren();
@@ -202,10 +171,11 @@ function renderGuide(state, picks) {
   }
   const name = (cand && cand.name) || (mine && mine.id === pickId ? mine.name : pickId);
   els.guideTitle.textContent = name;
-  els.guideWhy.textContent = cand ? cand.reasons.join(' · ') || 'seus dados de maestria' : '';
+
   $('guide-ico').replaceChildren(version ? h('img', { src: champIcon(version, pickId), alt: '' }) : '');
 
   if (pickId !== shownId) {
+    els.guideWhy.textContent = ''; // o resumo da build entra quando ela carregar
     shownId = pickId;
     guide = null;
     variant = 0;
@@ -213,7 +183,7 @@ function renderGuide(state, picks) {
     showRuneTree = false;
     showSkillGrid = false;
     runePage = 0;
-    imported.runes = false;
+    imported.runes = false; importedKey = null;
     imported.spells = false;
     els.impMsg.textContent = '';
     window.overlay.getGuide(pickId).then((g) => {
@@ -230,13 +200,22 @@ function renderGuide(state, picks) {
       window.overlay.getGuide(id).then((g) => { if (shownId === id && g) { guide = g; drawGuide(); } });
     }
   }
+  const key = JSON.stringify([pickId, state.myPosition, state.myRole, state.assignedPosition, state.roleOverride, state.mode, enemyKey, version, Boolean(guide), planInfo.plan, planInfo.paywall]);
+  if (key === csGuideKey && els.guideBody.childElementCount) return;
+  csGuideKey = key;
   drawGuide();
 }
 let guideEnemyKey = '';
 let guideRuneKey = '';
-let lastBans = { session: null, list: [] };
 
+/** "Importado" enquanto a build na tela for a que está no cliente. */
+function drawImport() {
+  const done = Boolean(guide) && importedKey === guideKey();
+  $('imp-all').classList.toggle('done', done);
+  $('imp-all').replaceChildren(...(done ? [svgIcon('check'), h('span', { text: 'Importado' })] : [document.createTextNode(t('Importar build'))]));
+}
 function setImportEnabled(on) {
+  drawImport();
   for (const id of ['imp-all', 'imp-items']) $(id).disabled = !on;
 }
 
@@ -252,7 +231,7 @@ const imported = { runes: false, spells: false };
 let runePage = 0;
 
 /** Abas das páginas de runas, cada uma com pick % e win % do OP.GG. */
-function runePageTabs(pages, current = runePage, onPick = (i) => { runePage = i; imported.runes = false; drawGuide(); }) {
+function runePageTabs(pages, current = runePage, onPick = (i) => { runePage = i; imported.runes = false; importedKey = null; drawGuide(); }) {
   if (!pages || pages.length < 2) return null;
   return h('div', { class: 'rp-tabs' }, ...pages.map((p, i) => {
     const st = p.stats || {};
@@ -393,7 +372,7 @@ function rolePicker(root, onChange = null) {
     await window.overlay.setRole(sel.value || null);
     if (onChange) return onChange();
     guide = await window.overlay.getGuide(shownId);
-    imported.runes = false; imported.spells = false; variant = 0;
+    imported.runes = false; importedKey = null; imported.spells = false; variant = 0;
     drawGuide();
   });
   return h('label', { class: 'role-pick-wrap' }, h('span', { text: 'Rota' }), sel);
@@ -473,9 +452,9 @@ function pathLine(starter, items, isBoot = () => false) {
     const spike = !boot && (it.gold || 2200) >= 2200 && ++legend <= 2;
     const el = h('div', { class: `bp-step${spike ? ' spike' : ''}` },
       h('div', { class: 'bp-icons' }, itImg(it.id, 'it-icon', it.name)),
-      h('span', { class: 'bp-cap', text: it.gold ? `${it.gold.toLocaleString('pt-BR')} g` : boot ? t('Botas') : '' }),
+      h('span', { class: 'bp-cap' }, document.createTextNode(it.name || (boot ? t('Botas') : ''))),
       spike ? h('span', { class: 'bp-spike', text: legend === 1 ? t('1º pico') : t('2º pico') }) : null);
-    tipOn(el, it.name, spike ? tr('{n}º item lendário: pico de força — bom momento para lutar.', { n: legend }) : boot ? t('Botas') : '');
+    tipOn(el, it.name, [it.gold ? `${it.gold.toLocaleString('pt-BR')} g` : '', spike ? tr('{n}º item lendário: pico de força — bom momento para lutar.', { n: legend }) : ''].filter(Boolean).join(' · '));
     if (steps.length) steps.push(h('span', { class: 'bp-arr', text: '›' }));
     steps.push(el);
   });
@@ -483,7 +462,6 @@ function pathLine(starter, items, isBoot = () => false) {
 }
 
 function drawGuide() {
-  $('guide-tabs').replaceChildren();
   if (!guide) {
     els.guideBody.replaceChildren(skel('build'), h('p', { class: 'muted small pad', text: t('Carregando a build…') }));
     setImportEnabled(false);
@@ -505,32 +483,35 @@ function drawGuide() {
   if (bsel === 'otp' && !op) bsel = `v${variant}`;
   if (bsel.startsWith('v') && Number(bsel.slice(1)) !== variant) bsel = `v${variant}`;
 
-  /* cartões: cada um é uma build inteira */
-  const card = (key, label, sub, ids, opts = {}) => {
+  /* cada botão é uma build inteira; o resumo da escolhida fica embaixo do nome do campeão */
+  const card = (key, label, sub, opts = {}) => {
     const on = bsel === key;
-    const b = h('button', { class: `bv-card${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on) },
-      h('span', { class: 'bv-top' }, opts.vsId && version ? h('img', { class: 'bv-vs', src: champIcon(version, opts.vsId), alt: '' }) : null,
-        h('b', { text: label }), opts.small ? h('span', { class: 'bv-warn', text: t('poucos jogos'), title: t('Amostra pequena: win rate menos confiável') }) : null),
-      h('span', { class: 'bv-its' }, ...ids.slice(0, 3).map((id) => itImg(id, 'bv-it'))),
-      h('span', { class: 'bv-sub' }, opts.wr != null ? h('b', { class: wrTone(opts.wr), text: pctTxt(opts.wr) }) : null, h('span', { text: sub || '' })));
+    const b = h('button', { type: 'button', 'aria-pressed': String(on) }, opts.vsId && version ? h('img', { src: champIcon(version, opts.vsId), alt: '' }) : null, h('span', { text: label }));
+    b.dataset.k = key;
+    if (on) {
+      els.guideWhy.replaceChildren(...[opts.wr != null ? tr('{p} de vitória', { p: pctTxt(opts.wr) }) : '', sub || '', opts.small ? t('poucos jogos') : ''].filter(Boolean)
+        .flatMap((x, i) => [...(i ? [document.createTextNode(', ')] : []), document.createTextNode(x)]));
+      els.guideWhy.title = opts.small ? t('Amostra pequena: win rate menos confiável') : '';
+    }
     b.addEventListener('click', () => {
-      if (key.startsWith('v')) { variant = Number(key.slice(1)); imported.runes = false; imported.spells = false; }
+      if (key.startsWith('v')) { variant = Number(key.slice(1)); imported.runes = false; importedKey = null; imported.spells = false; }
       bsel = key;
       els.impMsg.textContent = '';
       drawGuide();
     });
     return b;
   };
-  const cards = vars.map((v, i) => card(`v${i}`, v.label, v.sub, nonBoot(v.guide || root).map((it) => it.id), { vsId: v.vsId }));
+  const cards = vars.map((v, i) => card(`v${i}`, v.label, v.sub, { vsId: v.vsId }));
   if (wr) {
     const c = wr.cores[0];
-    cards.push(card('wr', t('Maior vitória'), tr('{n} jogos', { n: (c.play || 0).toLocaleString('pt-BR') }), c.items.map((it) => it.id), { wr: c.wr, small: (c.play || 0) < 100 }));
+    cards.push(card('wr', t('Maior vitória'), tr('{n} jogos', { n: (c.play || 0).toLocaleString('pt-BR') }), { wr: c.wr, small: (c.play || 0) < 100 }));
   }
   if (op) {
     const p = op.p;
-    cards.push(card('otp', t('One-trick'), `${p.riotId.split('#')[0]}${p.tier ? ` · ${tierName(p.tier)}` : ''}`, p.build.items.slice(0, 3)));
+    cards.push(card('otp', t('One-trick'), `${p.riotId.split('#')[0]}${p.tier ? ` · ${tierName(p.tier)}` : ''}`));
   }
-  const parts = [h('div', { class: 'bv-cards' }, ...cards)];
+  const focusKey = els.guideBody.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  const parts = [h('div', { class: 'bv-row' }, h('div', { class: 'st-seg', role: 'group', 'aria-label': t('Build') }, ...cards))];
 
   /* rota e matchup (compactos) */
   const sub = [];
@@ -560,9 +541,9 @@ function drawGuide() {
   if (root.chosen) {
     const back = h('button', { class: 'link', type: 'button', text: t('Voltar ao padrão') });
     back.addEventListener('click', async () => { await window.overlay.chooseLab({ id: shownId, role: root.chosen.role || role, patch: null }); guide = await window.overlay.getGuide(shownId); variant = 0; bsel = 'v0'; drawGuide(); });
-    parts.push(h('div', { class: 'g-tip chosen-tip' }, h('span', { text: tr('Usando a sua build ({label}).', { label: root.chosen.label || t('Maior vitória') }) }), back));
+    parts.push(h('div', { class: 'g-tip plain chosen-tip' }, h('span', { text: tr('Usando a sua build ({label}).', { label: root.chosen.label || t('Maior vitória') }) }), back));
   }
-  if (root.roleNote) parts.push(h('div', { class: 'g-tip', text: root.roleNote }));
+  if (root.roleNote) parts.push(h('div', { class: 'g-tip plain', text: root.roleNote }));
 
   /* build escolhida */
   let pathEl;
@@ -605,7 +586,7 @@ function drawGuide() {
       const tg = h('button', { class: 'link small', type: 'button', text: showRuneTree ? t('Fechar árvore') : t('Editar runas') });
       tg.addEventListener('click', () => { showRuneTree = !showRuneTree; drawGuide(); });
       runesEl.append(tg);
-      if (showRuneTree) runesEl._tree = editableRunes(tree, guideRuneKey, () => { imported.runes = false; drawGuide(); });
+      if (showRuneTree) runesEl._tree = editableRunes(tree, guideRuneKey, () => { imported.runes = false; importedKey = null; drawGuide(); });
     }
     spellsEl = g.spells.length ? drawSpells(g) : null;
     if (g.skills.length) {
@@ -614,14 +595,15 @@ function drawGuide() {
       tg.addEventListener('click', () => { showSkillGrid = !showSkillGrid; drawGuide(); });
       skillsEl.append(tg);
     }
-    why = g.starterCounts.length ? t('compre na ordem; os picos são os melhores momentos para lutar') : '';
+    why = g.starterCounts.length ? t('o contorno rosa marca os melhores momentos para lutar') : '';
   }
 
   const pathSec = h('div', { class: 'g-blk' }, h('div', { class: 'g-blk-h' }, h('h3', { text: t('Ordem de compra') }), h('span', { class: 'muted small', text: why })), pathEl);
-  if (g.matchup && g.matchup.tip && bsel.startsWith('v')) parts.push(h('div', { class: 'g-tip' }, h('b', { text: `vs ${g.matchup.vs}` }), document.createTextNode(g.matchup.tip)));
-  if ((g.changes || []).length && bsel.startsWith('v')) {
-    parts.push(h('div', { class: 'g-adj' }, h('span', { class: 'muted small', text: t('Ajustes para o confronto:') }),
-      ...g.changes.map((c) => h('span', { class: `g-adj-i k-${c.kind}`, text: c.text }))));
+  const tip = bsel.startsWith('v') && g.matchup && g.matchup.tip;
+  const changes = bsel.startsWith('v') ? g.changes || [] : [];
+  if (tip || changes.length) {
+    parts.push(h('div', { class: 'g-tip' }, tip ? h('b', {}, document.createTextNode(tip)) : null,
+      changes.length ? document.createTextNode(`${t('Ajustes para o confronto:')} ${changes.map((c) => c.text).join(' · ')}`) : null));
   }
   parts.push(pathSec);
   const cell = (title, body, extra) => h('div', { class: 'g-cell' }, h('h3', { text: title }), body || h('span', { class: 'muted small', text: '—' }), extra || null);
@@ -658,7 +640,7 @@ function drawGuide() {
       more.append(buildLab({
         id: shownId, role, defaultVs: lane ? lane.champion.id : null, skillIcons: g0.skillIcons, runeKey: guideRuneKey,
         vsOptions: foes.map((e) => ({ id: e.champion.id, name: e.champion.name })),
-        onRunes: (pg) => { runeEdits.set(guideRuneKey, pg); imported.runes = false; drawGuide(); },
+        onRunes: (pg) => { runeEdits.set(guideRuneKey, pg); imported.runes = false; importedKey = null; drawGuide(); },
       }));
     }
     more.append(otpBlock());
@@ -672,6 +654,8 @@ function drawGuide() {
   const canV = bsel.startsWith('v') && Boolean(g.runes || g.spells.length);
   $('imp-all').disabled = !(canV || bsel === 'wr' || bsel === 'otp');
   $('imp-items').disabled = !canV;
+  drawImport();
+  if (focusKey) { const el = els.guideBody.querySelector(`[data-k="${focusKey}"]`); if (el) el.focus(); }
 }
 
 /** Importar conforme o cartão escolhido: variante do guia, maior vitória (vira a sua build) ou one-trick. */
@@ -691,8 +675,8 @@ async function importSelected(what) {
     els.impMsg.textContent = res && res.imported && res.imported.ok ? tr('Importado: {what}.', { what: (res.imported.done || []).join(', ') }) : res && res.imported ? tr('Não consegui importar: {err}', { err: res.imported.error }) : t('Build aplicada: o Importar e o overlay vão usar esta.');
     guide = await window.overlay.getGuide(shownId);
     variant = 0; bsel = 'v0';
+    if (res && res.imported && res.imported.ok) importedKey = guideKey();
     drawGuide();
-    celebrate($('imp-all'));
     return;
   }
   if (bsel === 'otp') {
@@ -701,7 +685,7 @@ async function importSelected(what) {
     els.impMsg.textContent = t('Importando…');
     const r = await window.overlay.importOtp(shownId, op.idx);
     els.impMsg.textContent = r.ok ? tr('Build de {who}: {what} importados.', { who: op.p.riotId.split('#')[0], what: r.done.join(', ') }) : tr('Não consegui importar: {err}', { err: r.error });
-    if (r.ok) celebrate($('imp-all'));
+    if (r.ok) { importedKey = guideKey(); drawGuide(); }
     return;
   }
   doImport(what);
@@ -759,81 +743,6 @@ function fillOtp() {
 window.overlay.onOtpUpdated((p) => {
   if (otp.id && p.championId === otp.id) window.overlay.getOtp(otp.id).then((d) => { otp.data = d; fillOtp(); });
 });
-
-function renderSelect(state) {
-  version = state.assets.version;
-  currentRole = state.myPosition || '';
-  els.dot.className = 'dot ok';
-  els.clock.textContent = '';
-
-  const picks = (state.advice && state.advice.picks) || { candidates: [], notes: [] };
-  renderSelTilt(state.tilt, state.assets && state.assets.version);
-  els.selRole.textContent = state.mode ? t(ROLE_LABEL[state.mode]) : state.myPosition ? t(ROLE_LABEL[state.myPosition]) : t('rota não definida');
-  const turnText = state.action === 'ban' ? 'Sua vez: banir' : state.action === 'pick' ? 'Sua vez: escolher' : '';
-  els.turn.textContent = turnText;
-  els.turn.hidden = !turnText;
-
-  const selectedId = chosenId || (state.me && state.me.champion && state.me.champion.id) || (picks.candidates[0] && picks.candidates[0].id);
-  els.picks.replaceChildren(...(picks.locked ? [proLock('picks')] : picks.candidates.map((c, i) => pickCard(c, c.id === selectedId, i))));
-  els.pickNotes.replaceChildren(...picks.notes.map((n) => h('p', { text: n })));
-
-  // topo: a arte do campeão que você está mostrando/travou, com o nome grande
-  const focus = state.me && state.me.champion;
-  $('sel-title').textContent = focus ? focus.name : t('Champ select');
-  setHero($('sel-head'), focus && focus.id);
-
-  els.team.replaceChildren(...[state.me, ...state.allies].filter(Boolean).map((p) => slot(p)));
-  els.selEnemies.replaceChildren(...state.enemies.map((p) => slot(p)));
-  const flexes = state.enemies.filter((p) => p.flex && p.flex.length && p.champion).map((p) => `${p.champion.name} (${p.flex.map((r) => t(ROLE_LABEL[r])).join('/')})`);
-  const guessed = state.enemies.some((p) => p.predicted);
-  $('enemy-roles').textContent = [guessed ? t('Rotas inimigas com "?" são previsões') : '', flexes.length ? `Flex: ${flexes.join(', ')}` : ''].filter(Boolean).join(' · ');
-  const opgg = state.opgg || {};
-  els.opggAllies.disabled = !opgg.allies;
-  els.opggEnemies.hidden = !opgg.enemies;
-
-  let bans = (state.advice && state.advice.bans) || [];
-  // Nunca some no meio da fase de bans: se o cálculo voltar vazio por um instante (alguém acabou de banir),
-  // mantém a última lista, tirando os campeões que já foram banidos.
-  const banned = new Set(state.bannedKeys || []);
-  if (!bans.length && state.hasBanPhase && !state.myBanDone && lastBans.session === state.sessionId) bans = lastBans.list.filter((b) => !banned.has(b.key));
-  else if (bans.length) lastBans = { session: state.sessionId, list: bans };
-  // visível durante a fase de bans até você banir (destaque quando é a sua vez)
-  $('bans').hidden = !bans.length || (state.myBanDone && state.action !== 'ban');
-  $('bans').classList.toggle('my-turn', state.action === 'ban');
-  $('ban-row').replaceChildren(...bans.map((b, i) => {
-    const row = listRow({ rank: String(i + 1), id: b.id, name: b.name, why: b.reasons.join(' · '), score: String(b.score), onIcon: () => goChamp(b.id, state.myPosition) });
-    row.title = 'Clique para marcar o ban no cliente';
-    row.addEventListener('click', () => hoverInClient(b.id, b.name, 'ban'));
-    return row;
-  }));
-
-  renderDmgComp(state.damageComp);
-  // campeão travado: sai a sugestão de picks e o guia (runas etc.) ocupa a tela; os bans continuam se a fase deles estiver aberta
-  const locked = Boolean(state.me && state.me.locked);
-  $('picks-card').hidden = locked;
-  const leftEmpty = locked && $('bans').hidden;
-  $('select-left').hidden = leftEmpty;
-  $('select-grid').classList.toggle('solo', leftEmpty);
-  renderGuide(state, picks);
-  showView('select');
-}
-
-/* ---------- composição de dano dos dois times ---------- */
-function renderDmgComp(dc) {
-  $('dmg-comp').hidden = !dc;
-  if (!dc) return;
-  const row = (label, c) => {
-    if (!c) return h('div', { class: 'dmg-row' }, h('b', { text: label }), h('div', { class: 'dmg-bar' }), h('span', { class: 'muted small', text: tr('Aguardando picks…') }));
-    return h('div', { class: 'dmg-row' },
-      h('b', { text: label }),
-      h('div', { class: 'dmg-bar', title: tr('Campeões escolhidos: {n}', { n: c.n }) },
-        h('span', { class: 'dmg-ad', style: `width:${c.ad}%` }), h('span', { class: 'dmg-ap', style: `width:${c.ap}%` }), h('span', { class: 'dmg-tr', style: `width:${c.true}%` })),
-      h('div', { class: 'dmg-vals' },
-        h('span', { class: 'dmg-key ad', text: `AD ${c.ad}%` }), h('span', { class: 'dmg-key ap', text: `AP ${c.ap}%` }), h('span', { class: 'dmg-key tr', text: `${tr('Verdadeiro')} ${c.true}%` })));
-  };
-  $('dmg-body').replaceChildren(row(t('Seu time'), dc.allies), row(t('Inimigos'), dc.enemies),
-    ...(dc.notes || []).map((n) => h('div', { class: 'dmg-note', text: n })));
-}
 
 /* ---------- em partida ---------- */
 
@@ -987,7 +896,13 @@ let lastPhase = '';
 function render(state) {
   if (state.phase !== lastPhase) {
     // começou champ select ou partida: sai da tier list para não perder nada
-    if (state.phase === 'champselect' || state.phase === 'ingame') page = 'auto';
+    if (state.phase === 'champselect' || state.phase === 'ingame') {
+      page = 'auto';
+      if (settingsOpen) {
+        if (document.activeElement) document.activeElement.blur(); // campo em edição salva antes de sair
+        settingsOpen = false;
+      }
+    }
     lastPhase = state.phase;
   }
   lastState = state;
@@ -1152,8 +1067,8 @@ window.overlay.onAutoImport((r) => {
   if (r.ok && r.championId === shownId) {
     imported.runes = true;
     imported.spells = true;
+    importedKey = guideKey();
     drawGuide();
-    celebrate($('imp-all'));
   }
 });
 
@@ -1180,8 +1095,9 @@ async function doImport(what) {
   if (res.ok) {
     if (res.done.includes('runas')) imported.runes = true;
     if (res.done.includes(t('feitiços'))) imported.spells = true;
+    if (what === 'both') importedKey = guideKey();
     drawGuide();
-    if (what === 'both' || what === 'items') celebrate(clicked);
+    if (what === 'items') celebrate(clicked);
     else document.querySelectorAll('.badge.on').forEach((b) => { b.classList.add('imp-ok'); setTimeout(() => b.classList.remove('imp-ok'), 1000); });
   }
 }
@@ -1201,150 +1117,6 @@ $('imp-all').addEventListener('click', () => importSelected('both'));
 $('imp-items').addEventListener('click', () => doImport('items'));
 
 /* ---------- configurações ---------- */
-
-const splitList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
-
-let poolPicker = null;
-let blacklistPicker = null;
-function fillRoleFields() {
-  els.setPool.value = (settings.picker.pool[els.setRole.value] || []).join(', ');
-  if (!poolPicker) poolPicker = bindChampPicker(els.setPool, $('set-pool-pick'));
-  poolPicker.refresh();
-}
-
-const OVERLAYS = [
-  ['buys', 'Compras', 'As 3 próximas compras com o motivo, o ouro que falta e o aviso de voltar à base.'],
-  ['info', 'Rota', 'Quem é mais forte em cada fase, scouting do oponente e do caçador, dica do matchup e alertas de itens inimigos.'],
-  ['gold', 'Ouro cara a cara', 'Diferença de ouro (valor dos itens) de cada rota e do time.'],
-  ['timers', 'Timers', 'Dragão, arauto e barão; clique nos feitiços inimigos (ou Ctrl+Shift+1…5) para cronometrar o Flash.'],
-  ['kit', 'Habilidades do oponente', 'Recarga de Q/W/E/R do oponente de rota e da ult no nível atual dele.'],
-  ['goals', 'Metas da partida', 'CS/min e visão/min no ritmo do elo acima do seu, com quanto falta.'],
-  // ['coach', …] fica fora enquanto o coach de rota estiver desligado (COACH_ON em src/main.js)
-  // ['coach', 'Coach de rota', 'O que fazer agora na rota (trocar, all-in, recuar, rotacionar) por nível, itens, vida, caçador, objetivos e o Flash marcado. Ctrl+Shift+C liga/desliga.'],
-];
-let prevObs = null;
-function previewObserver() {
-  if (!prevObs) {
-    prevObs = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        e.target.src = e.target.dataset.src;
-        prevObs.unobserve(e.target);
-      }
-    }, { rootMargin: '200px' });
-  }
-  return prevObs;
-}
-// recorte do mapa atrás de cada prévia (posição no mapa, em %), como as capas do Blitz
-const OV_SCENE = { buys: '16% 82%', info: '50% 48%', gold: '30% 22%', timers: '64% 66%', kit: '34% 60%', goals: '84% 18%', coach: '50% 50%' };
-function fillOverlayList() {
-  const en = (settings.overlay && settings.overlay.enabled) || {};
-  $('ov-list').replaceChildren(...OVERLAYS.map(([key, name, desc]) => {
-    let on = en[key] !== false;
-    const card = h('div', { class: `ov-item${on ? '' : ' off'}` });
-    const toggle = h('button', { type: 'button', class: 'ov-toggle' });
-    const paint = () => {
-      card.classList.toggle('off', !on);
-      toggle.classList.toggle('on', on);
-      toggle.setAttribute('aria-pressed', String(on));
-      toggle.textContent = on ? t('Ativado') : t('Desativado');
-    };
-    toggle.addEventListener('click', async () => {
-      on = !on; paint();
-      settings = await window.overlay.setSettings({ overlay: { enabled: { [key]: on } } });
-    });
-    paint();
-    const reset = h('button', { class: 'ov-reset', type: 'button', text: 'Posição padrão', title: t('Volta o painel para o lugar e o tamanho originais') });
-    reset.addEventListener('click', async () => { settings = await window.overlay.setSettings({ overlay: { panels: { [key]: null } } }); els.setMsg.textContent = tr('{name}: posição restaurada.', { name: t(name) }); });
-    // prévia só carrega quando aparece na tela (antes eram 7 páginas carregadas ao abrir o app)
-    const prev = h('iframe', { class: 'ov-prev', tabindex: '-1', title: name });
-    prev.dataset.src = `overlay.html?preview=${key}&v=${encodeURIComponent(version || '')}`;
-    previewObserver().observe(prev);
-    const scene = h('div', { class: 'ov-prev-wrap', style: `background-position: ${OV_SCENE[key] || '50% 50%'}` }, prev);
-    card.append(scene,
-      h('div', { class: 'ov-body' }, h('h3', { class: 'ov-name', text: name }), h('p', { class: 'ov-desc', text: desc })),
-      h('div', { class: 'ov-foot' }, toggle, reset));
-    return card;
-  }));
-}
-
-function fillSettings() {
-  fillOverlayList();
-  for (const key of WEIGHTS) {
-    const pct = Math.round(settings.picker.weights[key] * 100);
-    $(`w-${key}`).value = pct;
-    $(`o-${key}`).textContent = String(pct);
-  }
-  els.setRole.value = currentRole || els.setRole.value || 'middle';
-  els.setBlacklist.value = settings.picker.blacklist.join(', ');
-  if (!blacklistPicker) blacklistPicker = bindChampPicker(els.setBlacklist, $('set-blacklist-pick'));
-  blacklistPicker.refresh();
-  $('set-remote').checked = settings.remoteData.enabled;
-  $('set-accept').checked = settings.autoAccept === true;
-  $('set-update').checked = settings.autoUpdate !== false;
-  $('set-errors').checked = settings.errorReports === true;
-  $('set-import').checked = settings.autoImport !== false;
-  $('set-tier').value = settings.buildTier || 'AUTO';
-  $('set-mainrole').value = settings.mainRole || '';
-  $('set-riotid').value = settings.myRiotId || '';
-  drawFlashPick($('set-flash'), settings.flashKey || 'F', (k) => { $('set-flash').dataset.k = k; });
-  $('set-startup').checked = settings.startWithWindows === true;
-  $('set-lang').value = settings.language || 'pt';
-  $('set-overlay-mode').value = (settings.overlay && settings.overlay.mode) || 'tab';
-  $('set-overlay-size').value = String((settings.overlay && settings.overlay.size) || 'auto');
-  $('set-discord').checked = settings.discordRpc === true;
-  $('set-discord-id').value = settings.discordClientId || '';
-  showDiscordStatus();
-  fillRoleFields();
-}
-
-/** Status do Discord nas configurações (conectado / procurando o Discord / desligado). */
-async function showDiscordStatus() {
-  const d = await window.overlay.getDiagnostics().catch(() => ({}));
-  const st = d.discord || 'off';
-  $('discord-status').textContent = st === 'connected' ? t('· conectado') : st === 'connecting' ? t('· procurando o Discord aberto…') : '';
-}
-
-async function openSettings() {
-  settings = await window.overlay.getSettings();
-  settingsOpen = true;
-  els.setMsg.textContent = '';
-  fillSettings();
-  showView(null);
-}
-
-function closeSettings() {
-  settingsOpen = false;
-  showView(null);
-  if (lastState) render(lastState);
-}
-
-async function saveSettings() {
-  const weights = Object.fromEntries(WEIGHTS.map((k) => [k, Number($(`w-${k}`).value) / 100]));
-  settings = await window.overlay.setSettings({
-    remoteData: { enabled: $('set-remote').checked },
-    autoAccept: $('set-accept').checked,
-    autoUpdate: $('set-update').checked,
-    errorReports: $('set-errors').checked,
-    autoImport: $('set-import').checked,
-    buildTier: $('set-tier').value,
-    mainRole: $('set-mainrole').value,
-    myRiotId: $('set-riotid').value.trim(),
-    flashKey: $('set-flash').dataset.k || settings.flashKey || 'F',
-    startWithWindows: $('set-startup').checked,
-    discordRpc: $('set-discord').checked,
-    discordClientId: $('set-discord-id').value.trim(),
-    overlay: { mode: $('set-overlay-mode').value, size: $('set-overlay-size').value === 'auto' ? 'auto' : Number($('set-overlay-size').value) },
-    picker: {
-      weights,
-      pool: { [els.setRole.value]: splitList(els.setPool.value) },
-      blacklist: splitList(els.setBlacklist.value),
-    },
-  });
-  els.setMsg.textContent = settings.discordRpc && !settings.discordClientId ? t('Salvo. Falta o Application ID do Discord para ativar o status.') : t('Salvo.');
-  showFlashKey();
-  setTimeout(showDiscordStatus, 2500);
-}
 
 function showFlashKey() {
   if (guide) drawGuide();
@@ -1380,8 +1152,6 @@ $('fs-fix').addEventListener('click', async () => {
     ? t('Pronto: vale a partir da próxima partida.')
     : t('Não deu pelo app. No jogo: Esc → Vídeo → Modo de janela → Sem bordas.');
 });
-
-$('set-test').addEventListener('click', () => window.overlay.previewOverlay());
 
 /* ---------- idioma na barra do topo (bandeiras desenhadas em SVG: o Windows não mostra emoji de bandeira) ---------- */
 function flagSvg(lang) {
@@ -1430,29 +1200,6 @@ $('lang-btn').addEventListener('click', (e) => {
 });
 document.addEventListener('click', closeLangMenu);
 drawLangButton();
-// Idioma: salva na hora e o app reinicia já no idioma novo (telas e dados da Riot)
-$('set-lang').addEventListener('change', async () => {
-  els.setMsg.textContent = t('Reiniciando no idioma escolhido…');
-  settings = await window.overlay.setSettings({ language: $('set-lang').value });
-});
-$('set-diag').addEventListener('click', async () => {
-  const d = await window.overlay.getDiagnostics();
-  const box = $('diag');
-  const key = d.hook.loaded
-    ? `ok${d.hook.lastKeyAgoMs === null ? ' (ainda não detectei nenhuma tecla: aperte uma)' : `, última tecla há ${Math.round(d.hook.lastKeyAgoMs / 1000)} s`} · TAB pressionado ${d.hook.tabPresses}×`
-    : d.hook.poller === 'ok' ? 'desligado (o leitor direto já funciona; o hook só entra como reserva)' : `FALHOU (${d.hook.error || 'não iniciado'}): overlay fica sempre visível`;
-  box.replaceChildren(
-    h('div', { text: `Versão ${d.version}` }),
-    h('div', { text: `Monitoramento da tecla TAB (hook): ${key}` }),
-    h('div', { text: `Leitor direto da tecla TAB: ${d.hook.poller} · TAB agora: ${d.tabDown ? 'pressionado' : 'solto'}` }),
-    h('div', { text: `Live Client API do jogo: ${d.live.phase}${d.live.reason ? ` (${d.live.reason})` : ''}` }),
-    h('div', { text: `Cliente do LoL: ${d.client}` }),
-    h('div', { class: 'muted', text: `Log: ${d.logFile}` }),
-    h('div', { text: `Overlay: ${d.overlay.visible ? 'visível' : 'oculto'} · modo ${d.overlay.mode}${d.overlay.bounds ? ` · tela ${d.overlay.bounds.width}×${d.overlay.bounds.height}` : ''}` }),
-  );
-  box.hidden = false;
-});
-
 /* ---------- atualização ---------- */
 
 function showUpdate(u) {
@@ -1474,24 +1221,10 @@ $('update-btn').addEventListener('click', async () => {
   $('update-label').textContent = t('Procurando…');
   showUpdate(await window.overlay.checkUpdate());
 });
-$('set-update-now').addEventListener('click', async () => {
-  els.setMsg.textContent = t('Verificando…');
-  const u = await window.overlay.checkUpdate();
-  els.setMsg.textContent = u.message || (u.state === 'downloading' ? tr('Baixando {v}…', { v: u.version }) : u.state === 'ready' ? t('Atualização pronta.') : t('Verificação concluída.'));
-});
 window.overlay.onUpdate(showUpdate);
 window.overlay.getUpdate().then(showUpdate);
 
-els.gear.addEventListener('click', () => (settingsOpen ? closeSettings() : openSettings()));
-$('set-close').addEventListener('click', closeSettings);
-$('set-save').addEventListener('click', saveSettings);
-$('set-whatsnew').addEventListener('click', () => showWhatsNew(true));
-$('set-tour').addEventListener('click', () => maybeOnboard(true));
 $('home-tour').addEventListener('click', () => maybeOnboard(true));
-$('set-move').addEventListener('click', () => window.overlay.toggleMoveMode());
-$('set-folder').addEventListener('click', () => window.overlay.openDataFolder());
-els.setRole.addEventListener('change', fillRoleFields);
-for (const key of WEIGHTS) $(`w-${key}`).addEventListener('input', () => { $(`o-${key}`).textContent = $(`w-${key}`).value; });
 els.opggAllies.addEventListener('click', () => window.overlay.openMultisearch('allies'));
 els.opggEnemies.addEventListener('click', () => window.overlay.openMultisearch('enemies'));
 
@@ -3012,26 +2745,6 @@ $('it-q').addEventListener('input', () => drawItems());
 $('it-sort').addEventListener('change', () => drawItems());
 
 /* ---------- apagar conjuntos de itens da loja (2 cliques: o 2º confirma) ---------- */
-function clearSetsButton(id, onlyApp, confirmText) {
-  const b = $(id);
-  let label = '';
-  let armed = 0;
-  b.addEventListener('click', async () => {
-    if (!label) label = b.textContent; // já traduzido
-    if (Date.now() - armed > 5000) {
-      armed = Date.now();
-      b.textContent = t(confirmText);
-      setTimeout(() => { if (Date.now() - armed >= 5000) b.textContent = label; }, 5100);
-      return;
-    }
-    armed = 0;
-    b.textContent = label;
-    $('clear-msg').textContent = t('Apagando…');
-    const r = await window.overlay.clearItemSets(onlyApp);
-    $('clear-msg').textContent = r.ok ? (r.removed ? tr('{n} conjuntos de itens apagados.', { n: r.removed }) : t('Não havia conjuntos para apagar.')) : tr('Não consegui apagar: {err}', { err: r.error });
-  });
-}
-clearSetsButton('set-clear-app', true, 'Clique de novo para apagar os do app');
 /* ---------- Pro: plano, travas e compra ---------- */
 let planInfo = { plan: 'pro', paywall: false, plans: [], proFeatures: [] };
 let proWhy = '';
@@ -3144,13 +2857,6 @@ function champPicker({ value = [], onChange = () => {}, placeholder = 'Buscar ca
   root.setValue = (v) => { names = [...v]; drawChips(); };
   return root;
 }
-/** Liga um campo escondido (texto separado por vírgula, o formato antigo) ao campo com busca. */
-function bindChampPicker(hidden, mount) {
-  const read = () => splitList(hidden.value);
-  const picker = champPicker({ value: read(), onChange: (v) => { hidden.value = v.join(', '); } });
-  mount.replaceChildren(picker);
-  return { refresh: () => picker.setValue(read()) };
-}
 
 /* ---------- tutorial rápido (abre sozinho na 1ª vez; depois pelo botão "Tutorial") ---------- */
 async function maybeOnboard(force = false) {
@@ -3235,7 +2941,7 @@ async function maybeOnboard(force = false) {
     window.overlay.accountAsked();
     window.overlay.seenWhatsNew();
     box.remove(); onboarding = false;
-    if (settings && !$('settings').hidden) fillSettings();
+    if (settings && !$('settings').hidden) drawSettings();
     showFlashKey();
     if (login) accountLogin(null);
   };
@@ -3337,16 +3043,6 @@ function drawPro() {
 window.overlay.getPlan().then(applyPlan).catch(() => {});
 if (window.overlay.onPlanUpdated) window.overlay.onPlanUpdated(applyPlan);
 
-$('set-net').addEventListener('click', async () => {
-  const box = $('net-test');
-  box.hidden = false;
-  box.replaceChildren(h('p', { class: 'muted small', text: 'Testando…' }));
-  const res = await window.overlay.testNet().catch((e) => [{ name: 'App', ok: false, error: e.message }]);
-  box.replaceChildren(...res.map((r) => h('div', { class: `net-row ${r.ok ? 'ok' : 'bad'}` },
-    h('b', { text: r.name }), h('span', { text: r.ok ? tr('ok · {ms} ms', { ms: r.ms }) : tr('falhou: {err}', { err: r.error || '?' }) }))),
-  res.some((r) => !r.ok) ? h('p', { class: 'muted small', text: 'Se uma fonte falha e as outras não: firewall, antivírus, VPN ou DNS bloqueando aquele site. Se todas falham: sem internet para o app.' }) : null);
-});
-clearSetsButton('set-clear-all', false, 'Clique de novo: apaga TODOS');
 
 /* ---------- dica ao passar o mouse em item ou runa ---------- */
 // Vale para qualquer ícone de item (…/img/item/ID.png) ou de runa (…/perk-images/…) no app, sem marcar cada lugar.

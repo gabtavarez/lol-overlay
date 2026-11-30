@@ -70,7 +70,7 @@ function fromSrc() {
 }
 
 function extract() {
-  const all = new Set([...fromHtml('index.html'), ...fromHtml('overlay.html'), ...fromJs('renderer.js'), ...fromJs('common.js'), ...fromJs('overlay.js'), ...fromSrc()]);
+  const all = new Set([...fromHtml('index.html'), ...fromHtml('overlay.html'), ...fromJs('renderer.js'), ...fromJs('settingsView.js'), ...fromJs('settingsLogic.js'), ...fromJs('selectView.js'), ...fromJs('common.js'), ...fromJs('overlay.js'), ...fromSrc()]);
   return [...all].sort();
 }
 module.exports = { extract };

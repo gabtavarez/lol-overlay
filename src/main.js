@@ -224,7 +224,7 @@ function createMainWindow() {
     minHeight: 600,
     title: 'Nexo',
     icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, '..', 'build', 'icon.ico'),
-    backgroundColor: '#0b0309',
+    backgroundColor: '#07070c',
     frame: false, // barra de título própria (renderer/index.html #bar)
     autoHideMenuBar: true,
     webPreferences: webPrefs(),

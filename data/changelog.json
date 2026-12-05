@@ -1,5 +1,33 @@
 [
     {
+        "version": "0.60.0",
+        "title": "Visual violeta, partida e build novos",
+        "items": [
+            "Visual escuro em violeta, ícones do LoL no menu, emblemas de elo e gemas nas skins.",
+            "Partida e overlay: ouro por rota, uma compra em destaque e números maiores.",
+            "Página de build: builds com win rate, one-tricks, runas e itens lado a lado.",
+            "Correções: motivo \"está fed\" e build completa presa em Carregando."
+        ],
+        "en": {
+            "title": "Purple look, new match and build pages",
+            "items": [
+                "Darker purple look, LoL icons in the menu, rank emblems and rarity gems on skins.",
+                "Match and overlay: gold per lane, one highlighted buy and bigger numbers.",
+                "Build page: builds with win rate, one-tricks, runes and items side by side.",
+                "Fixes: the \"is fed\" reason and the full build stuck on Loading."
+            ]
+        },
+        "es": {
+            "title": "Aspecto violeta, partida y build nuevos",
+            "items": [
+                "Aspecto oscuro en violeta, íconos de LoL en el menú, emblemas de rango y gemas en skins.",
+                "Partida y overlay: oro por línea, una compra destacada y números más grandes.",
+                "Página de build: builds con win rate, one-tricks, runas y objetos lado a lado.",
+                "Correcciones: el motivo \"está fed\" y la build completa atascada en Cargando."
+            ]
+        }
+    },
+    {
         "version": "0.59.0",
         "title": "Visual novo e ARAM",
         "items": [

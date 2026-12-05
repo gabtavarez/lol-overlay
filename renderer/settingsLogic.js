@@ -9,7 +9,7 @@
     { name: 'Counter', mix: [22, 18, 44, 8, 8] },
   ];
   // tamanho dos painéis com dados de exemplo (px, escala 1): em partida a altura varia com o conteúdo
-  const PANEL_SIZE = { buys: [346, 494], info: [346, 248], gold: [296, 285], timers: [276, 269], kit: [276, 153], goals: [256, 113], coach: [346, 200] };
+  const PANEL_SIZE = { buys: [346, 340], info: [346, 230], gold: [286, 240], timers: [286, 284], kit: [276, 96], goals: [276, 114], coach: [346, 200] };
   const clampNum = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
   /** Pesos salvos (qualquer soma) -> porcentagens inteiras que somam 100, na mesma proporção. */
@@ -52,11 +52,12 @@
   function panelDefaults(w, h, size = 1) {
     const y = Math.round(h * 0.3);
     const px = (n) => Math.round(n * size);
-    const beside = 18 + px(344);
+    const beside = 18 + px(360);
+    const above = y - px(298) >= 10; // sem espaço acima do ouro, os timers vão para o lado dele
     return {
-      buys: { x: 18, y, scale: 1 }, info: { x: 18, y: Math.max(10, Math.min(y + px(420), h - px(PANEL_SIZE.info[1]) - 10)), scale: 1 },
-      gold: { x: w - px(300), y, scale: 1 }, timers: { x: w - px(300), y: Math.max(10, y - px(250)), scale: 1 },
-      kit: { x: beside, y: Math.max(10, y - px(170)), scale: 1 }, goals: { x: beside, y: y + px(10), scale: 1 },
+      buys: { x: 18, y, scale: 1 }, info: { x: 18, y: Math.max(10, Math.min(y + px(376), h - px(PANEL_SIZE.info[1]) - 10)), scale: 1 },
+      gold: { x: w - px(300), y, scale: 1 }, timers: above ? { x: w - px(300), y: y - px(298), scale: 1 } : { x: w - px(598), y, scale: 1 },
+      kit: { x: beside, y, scale: 1 }, goals: { x: beside, y: y + px(116), scale: 1 },
       coach: { x: Math.round(w / 2) - px(160), y: 12, scale: 1 },
     };
   }

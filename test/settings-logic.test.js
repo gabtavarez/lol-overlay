@@ -78,7 +78,7 @@ test('overlay: nenhum painel padrão passa da borda, em qualquer escala e tela',
 });
 
 test('overlay: painel posicionado à mão não é cortado quando a escala aumenta; em 100% nada muda', () => {
-  assert.deepEqual(L.fitPanel({ x: 1620, y: 324, scale: 1 }, 'gold', { w: 1920, h: 1080, size: 1.15 }), { x: 1579, y: 324, scale: 1 });
+  assert.deepEqual(L.fitPanel({ x: 1620, y: 324, scale: 1 }, 'gold', { w: 1920, h: 1080, size: 1.15 }), { x: 1591, y: 324, scale: 1 });
   const ok = { x: 300, y: 200, scale: 1.2 };
   assert.deepEqual(L.fitPanel(ok, 'buys', { w: 1920, h: 1080, size: 1 }), ok);
 });

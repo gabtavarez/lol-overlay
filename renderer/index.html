@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="select.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="champ.css">
 </head>
 <body>
   <header id="bar">
@@ -24,18 +26,18 @@
   </header>
 
   <aside id="side">
-    <button id="nav-home" class="nav on" type="button"><i data-ico="nhome"></i><span>Início</span></button>
-    <button id="nav-select" class="nav" type="button"><i data-ico="nselect"></i><span>Champ select</span><em class="live" hidden>AO VIVO</em></button>
-    <button id="nav-game" class="nav" type="button"><i data-ico="ngame"></i><span>Partida</span><em class="live" hidden>AO VIVO</em></button>
-    <button id="nav-profile" class="nav" type="button"><i data-ico="nprofile"></i><span>Perfil</span></button>
-    <button id="nav-skins" class="nav" type="button"><i data-ico="nskins"></i><span>Skins</span></button>
-    <button id="nav-items" class="nav" type="button"><i data-ico="nitems"></i><span>Itens</span></button>
-    <button id="nav-tier" class="nav" type="button"><i data-ico="ntier"></i><span>Tier list</span></button>
-    <button id="nav-history" class="nav" type="button"><i data-ico="nhistory"></i><span>Histórico</span></button>
-    <button id="nav-patches" class="nav" type="button"><i data-ico="npatch"></i><span>Patch notes</span></button>
+    <button id="nav-home" class="nav on" type="button"><img class="ico nav-img" src="img/nav/home.png" alt=""><span>Início</span></button>
+    <button id="nav-select" class="nav" type="button"><img class="ico nav-img" src="img/nav/select.svg" alt=""><span>Champ select</span><em class="live" hidden>AO VIVO</em></button>
+    <button id="nav-game" class="nav" type="button"><img class="ico nav-img" src="img/nav/game.svg" alt=""><span>Partida</span><em class="live" hidden>AO VIVO</em></button>
+    <button id="nav-profile" class="nav" type="button"><img class="ico nav-img" src="img/nav/profile.svg" alt=""><span>Perfil</span></button>
+    <button id="nav-skins" class="nav" type="button"><img class="ico nav-img" src="img/nav/skins.svg" alt=""><span>Skins</span></button>
+    <button id="nav-items" class="nav" type="button"><img class="ico nav-img" src="img/nav/items.svg" alt=""><span>Itens</span></button>
+    <button id="nav-tier" class="nav" type="button"><img class="ico nav-img" src="img/nav/tier.svg" alt=""><span>Tier list</span></button>
+    <button id="nav-history" class="nav" type="button"><img class="ico nav-img" src="img/nav/history.svg" alt=""><span>Histórico</span></button>
+    <button id="nav-patches" class="nav" type="button"><img class="ico nav-img" src="img/nav/patch.svg" alt=""><span>Patch notes</span></button>
     <span class="grow"></span>
     <button id="nav-pro" class="nav nav-pro" type="button"><img class="nav-logo" src="logo-n.png" alt=""><span>Pro</span></button>
-    <button id="gear" class="nav" type="button"><i data-ico="ngear"></i><span>Configurações</span></button>
+    <button id="gear" class="nav" type="button"><img class="ico nav-img" src="img/nav/settings.svg" alt=""><span>Configurações</span></button>
     <div id="side-me" class="side-me">
       <div id="side-avatar" class="avatar"></div>
       <div class="side-me-text"><div id="side-name" class="strong">Invocador</div><div id="side-sub" class="muted small">Cliente fechado</div></div>
@@ -68,6 +70,10 @@
         </div>
         <div id="home-chips" class="chips"></div>
       </div>
+      <section class="card" id="elo-card" hidden>
+        <div class="card-h"><h2>Elo e evolução</h2><span class="muted small">ranqueada solo</span></div>
+        <div id="elo-body" class="elo"></div>
+      </section>
       <div class="grid-2">
         <section class="card">
           <div class="card-h"><h2>Seus campeões</h2></div>
@@ -81,10 +87,6 @@
       <section class="card" id="tilt-card" hidden>
         <div class="card-h"><h2>Sequência e ritmo</h2><span class="muted small">suas últimas partidas (todas as filas)</span></div>
         <div id="tilt-body" class="tilt"></div>
-      </section>
-      <section class="card" id="elo-card" hidden>
-        <div class="card-h"><h2>Elo e evolução</h2><span class="muted small">ranqueada solo</span></div>
-        <div id="elo-body" class="elo"></div>
       </section>
       <section class="card" id="patch-card" hidden>
         <div class="card-h"><h2 id="patch-title">Patch nos seus campeões</h2><span id="patch-src" class="muted small"></span></div>
@@ -177,61 +179,31 @@
       </div>
     </main>
 
-    <!-- Em partida -->
+    <!-- Em partida (gameView.js) -->
     <main id="game" class="view" hidden>
-      <div class="page-head">
+      <div class="gm-top">
+        <h1 id="gm-title">Partida</h1>
+        <p id="gm-sub"></p>
+        <div id="gm-obj" aria-label="Objetivos"></div>
+      </div>
+      <section id="gm-board" class="gm-board" aria-label="Ouro por rota"></section>
+      <div class="gm-grid">
         <div>
-          <div class="eyebrow"><span id="who"></span> <span id="gold" class="muted"></span></div>
-          <h1>Partida</h1>
+          <section><h2>Próxima compra</h2><div id="gm-buys"></div></section>
+          <section id="gm-notes" hidden></section>
         </div>
-        <div class="muted small">Segure <kbd>TAB</kbd> no jogo para ver o overlay</div>
-      </div>
-      <div class="game-grid">
-        <div class="col">
-          <section class="card">
-            <div class="card-h"><h2>Próximas compras</h2></div>
-            <div class="pad">
-              <div id="recall" class="recall" hidden></div>
-              <div id="buys" class="buys"></div>
-              <p id="matchup" class="muted small" hidden></p>
-              <div id="alerts" hidden></div>
-            </div>
-          </section>
-          <section class="card" id="gbuild-card" hidden>
-            <div class="card-h"><h2 id="gbuild-title">Build completa</h2><span class="spacer"></span><span id="gbuild-role" hidden></span><span id="gbuild-src" class="muted small"></span></div>
-            <div id="gbuild" class="gbuild"></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h2>Fases do matchup</h2><span id="phase-vs" class="muted small"></span></div>
-            <div id="phases" class="phases"><p class="muted pad">Aparece quando o oponente de rota for conhecido.</p></div>
-          </section>
-          <section class="card" id="goals-card" hidden>
-            <div class="card-h"><h2>Metas da partida</h2><span id="goals-aim" class="muted small"></span></div>
-            <div id="goals-body" class="goals"></div>
-          </section>
-          <section class="card" id="kit-card" hidden>
-            <div id="kit-body" class="pad"></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h2>Lane scouting</h2><span class="muted small">OP.GG</span></div>
-            <div id="scout" class="list"><p class="muted pad">Buscando o perfil do oponente de rota e do caçador…</p></div>
-          </section>
-        </div>
-        <div class="col">
-          <section class="card">
-            <div class="card-h"><h2>Ouro cara a cara</h2><span id="g-team" class="small"></span></div>
-            <div id="g-rows" class="pad"></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h2>Objetivos</h2></div>
-            <div id="obj-timers" class="timers pad"></div>
-          </section>
-          <section class="card">
-            <div class="card-h"><h2>Inimigos</h2></div>
-            <div id="enemies" class="list"></div>
-          </section>
+        <div>
+          <section id="gm-vs" hidden><h2><span id="gm-vs-title"></span><small>força estimada em cada fase</small></h2><div id="gm-ph"></div></section>
+          <section id="gm-kit-sec" hidden><h2>Recargas<small>em segundos: do nível 1 ao máximo, ult no nível atual</small></h2><div id="gm-kit"></div></section>
+          <section id="gm-goals-sec" hidden><h2>Suas metas<small id="gm-goals-aim"></small></h2><div id="gm-goals"></div></section>
+          <section id="gm-scout-sec" hidden><h2>Quem são<small>OP.GG</small></h2><div id="gm-scout"></div></section>
         </div>
       </div>
+      <details id="gbuild-card" hidden>
+        <summary><span id="gbuild-title">Build completa</span><span id="gbuild-src"></span></summary>
+        <div id="gbuild-role" hidden></div>
+        <div id="gbuild" class="gbuild"></div>
+      </details>
     </main>
 
     <!-- Tier list -->
@@ -377,6 +349,11 @@
   <script src="icons.js"></script>
   <script src="common.js"></script>
   <script src="settingsLogic.js"></script>
+  <script src="gameLogic.js"></script>
+  <script src="gameParts.js"></script>
+  <script src="gameView.js"></script>
+  <script src="champLogic.js"></script>
+  <script src="champView.js"></script>
   <script src="selectLogic.js"></script>
   <script src="selectView.js"></script>
   <script src="renderer.js"></script>

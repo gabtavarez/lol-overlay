@@ -595,7 +595,7 @@ function drawGuide() {
       tg.addEventListener('click', () => { showSkillGrid = !showSkillGrid; drawGuide(); });
       skillsEl.append(tg);
     }
-    why = g.starterCounts.length ? t('o contorno rosa marca os melhores momentos para lutar') : '';
+    why = g.starterCounts.length ? t('o contorno violeta marca os melhores momentos para lutar') : '';
   }
 
   const pathSec = h('div', { class: 'g-blk' }, h('div', { class: 'g-blk-h' }, h('h3', { text: t('Ordem de compra') }), h('span', { class: 'muted small', text: why })), pathEl);
@@ -748,6 +748,33 @@ window.overlay.onOtpUpdated((p) => {
 
 const tierName = (tier) => t(TIER_PT[String(tier || '').toUpperCase()] || tier || '');
 const TIER_PT = { IRON: 'Ferro', BRONZE: 'Bronze', SILVER: 'Prata', GOLD: 'Ouro', PLATINUM: 'Platina', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Mestre', GRANDMASTER: 'Grão-Mestre', CHALLENGER: 'Desafiante' };
+const DIVS = ['IV', 'III', 'II', 'I'];
+/** O próximo degrau: a divisão de cima ou, do I, o elo seguinte (Mestre e acima não têm divisão). */
+function nextStep(rk) {
+  const ti = TIER_ORDER.indexOf(String(rk.tier || '').toUpperCase());
+  const di = DIVS.indexOf(rk.division);
+  if (ti < 0 || ti >= 7 || di < 0) return '';
+  if (di < 3) return `${tierName(rk.tier)} ${DIVS[di + 1]}`;
+  return ti === 6 ? tierName(TIER_ORDER[7]) : `${tierName(TIER_ORDER[ti + 1])} IV`;
+}
+/** Topo do cartão de elo: emblema grande, PDL até o próximo degrau e a escada do Ferro ao Desafiante. */
+function eloTop(rk) {
+  if (!rk) return h('div', { class: 'elo-top' }, h('div', { class: 'elo-me' }, h('div', { class: 'elo-me-t' }, h('div', { class: 'elo-tier', text: 'Sem elo' }), h('div', { class: 'muted', text: 'Jogue as partidas de classificação para aparecer aqui.' }))));
+  const ti = TIER_ORDER.indexOf(String(rk.tier || '').toUpperCase());
+  const apex = ti >= 7;
+  const games = rk.wins + rk.losses;
+  const next = nextStep(rk);
+  return h('div', { class: 'elo-top' },
+    h('div', { class: 'elo-me' }, rankEmblem(rk.tier, 'emb-big'),
+      h('div', { class: 'elo-me-t' },
+        h('div', { class: 'elo-tier', text: `${tierName(rk.tier)}${!apex && DIVS.includes(rk.division) ? ` ${rk.division}` : ''}` }),
+        h('div', { class: 'muted', text: tr('Ranqueada solo, {lp} PDL', { lp: rk.lp }) }),
+        apex ? null : h('div', { class: 'elo-bar' }, h('i', { style: `width:${Math.max(2, Math.min(100, rk.lp))}%` })),
+        apex ? null : h('div', { class: 'elo-next muted small' }, h('span', { text: tr('{lp} de 100 PDL', { lp: rk.lp }) }), next ? h('span', { text: tr('próximo: {tier}', { tier: next }) }) : null),
+        h('div', { class: 'elo-wl' }, h('b', { text: `${rk.wins}V ${rk.losses}D` }), games ? h('span', { class: 'muted', text: ` · ${tr('{n}% de vitória', { n: Math.round((rk.wins / games) * 100) })}` }) : null))),
+    ti < 0 ? null : h('div', { class: 'elo-ladder', role: 'img', 'aria-label': tr('Seu elo: {tier}', { tier: tierName(rk.tier) }) },
+      ...TIER_ORDER.map((tier, i) => h('div', { class: `elo-step ${i < ti ? 'lad-past' : i === ti ? 'lad-cur' : 'lad-fut'}` }, rankEmblem(tier), h('span', { text: TIER_PT[tier] })))));
+}
 const fmtK = (g) => (Math.abs(g) >= 1000 ? `${(g / 1000).toFixed(1)}k` : String(g));
 const signedK = (d) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtK(Math.abs(d))}`;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -766,13 +793,16 @@ function gameBuild(state) {
     loadGameBuild();
   } else if (gb.ownedSig !== ownedSig) {
     gb.owned = owned; gb.ownedSig = ownedSig; drawGameBuild();
-  }
+  } else if (!gb.data && !gb.loading) loadGameBuild(); // app aberto no meio da partida: a 1ª busca veio antes dos dados do jogo
   $('gbuild-card').hidden = false;
 }
+$('gbuild-card').addEventListener('toggle', () => drawGameBuild());
 async function loadGameBuild() {
   const cur = gb;
   if (!cur) return;
-  const d = await window.overlay.getChampDetail(cur.id, cur.role || null);
+  cur.loading = true;
+  const d = await window.overlay.getChampDetail(cur.id, cur.role || null).catch(() => null);
+  cur.loading = false;
   if (gb !== cur) return;
   cur.data = d;
   drawGameBuild();
@@ -783,6 +813,7 @@ function drawGameBuild() {
   const d = gb && gb.data;
   $('gbuild-title').textContent = d && d.champion ? `${t('Build completa')} · ${d.champion.name}${d.role && ROLE_NAME[d.role] ? ` · ${t(ROLE_NAME[d.role])}` : ''}` : t('Build completa');
   $('gbuild-src').textContent = d && d.chosen ? tr('Sua build · {label}', { label: d.chosen.label }) : d && d.winRate ? `${(d.winRate * (d.winRate <= 1 ? 100 : 1)).toFixed(1)}% WR · OP.GG` : 'OP.GG';
+  if (!$('gbuild-card').open) { $('gbuild').replaceChildren(); return; }
   const rp = $('gbuild-role');
   if (rp && !['aram', 'arena'].includes(gb && gb.role)) {
     rp.hidden = false;
@@ -810,84 +841,6 @@ function drawGameBuild() {
     vsOptions: foes.map((e) => ({ id: e.championId, name: e.champion })) }) : '';
   box.replaceChildren(h('div', { class: 'g-grid' }, left, right), lab,
     g.skills.length ? h('div', { class: 'g-full' }, head('Ordem de habilidades'), skillSummary(g.skills), drawSkills(g)) : '');
-}
-
-function renderGame(state) {
-  version = state.assets.version;
-  els.dot.className = 'dot ok';
-  els.clock.textContent = mmss(state.gameTime);
-  $('who').textContent = `${state.me.champion} · nível ${state.me.level}`;
-  $('gold').textContent = `· ${state.me.gold} g`;
-  const adv = state.advice || {};
-  renderBuyList($('buys'), adv.buys, version);
-  gameBuild(state);
-  renderExtras({ recall: $('recall'), matchup: $('matchup'), alerts: $('alerts') }, adv);
-
-  // ouro cara a cara
-  const gold = adv.gold;
-  if (gold) {
-    $('g-team').textContent = `Time ${signedK(gold.team.diff)}`;
-    $('g-team').className = `small ${gold.team.diff >= 0 ? 'up' : 'down'}`;
-    const max = Math.max(1000, ...gold.lanes.map((l) => Math.abs(l.diff)));
-    const side = (p, cls) => h('div', { class: `g-side ${cls}${p && p.me ? ' me' : ''}` },
-      p && p.champId ? h('img', { class: 'g-champ', src: champIcon(version, p.champId), alt: '' }) : h('span', { class: 'g-champ' }),
-      h('span', { class: 'g-val', text: p ? fmtK(p.gold) : '—' }));
-    $('g-rows').replaceChildren(...gold.lanes.map((l) => {
-      const pct = Math.round((Math.abs(l.diff) / max) * 50);
-      return h('div', { class: 'g-row' }, side(l.ally, 'ally'),
-        h('div', { class: 'g-mid' }, h('div', { class: `g-diff ${l.diff >= 0 ? 'up' : 'down'}`, text: signedK(l.diff) }),
-          h('div', { class: 'g-bar' }, h('div', { class: `g-fill ${l.diff >= 0 ? 'up' : 'down'}`, style: l.diff >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%` }))),
-        side(l.enemy, 'enemy'));
-    }));
-  }
-
-  // objetivos
-  $('obj-timers').replaceChildren(...(adv.timers || []).map((t) => h('div', { class: `timer${t.in === 0 ? ' live' : ''}` },
-    h('b', { text: t.label }), h('span', { text: t.in === 0 ? 'Vivo' : mmss(t.in) }))));
-  if (!(adv.timers || []).length) $('obj-timers').replaceChildren(h('p', { class: 'muted', text: 'Timers só em Summoner\'s Rift.' }));
-
-  // fases do matchup
-  const ph = adv.phases;
-  $('phase-vs').textContent = state.laneOpponent ? `vs ${state.laneOpponent.champion} · estimativa` : '';
-  $('phases').replaceChildren(...(ph ? ph.map((p) => h('div', { class: `phase ${p.verdict}` }, h('b', { text: p.label }), h('span', { text: p.text })))
-    : [h('p', { class: 'muted pad', text: 'Aparece quando o oponente de rota for conhecido.' })]));
-
-  // metas
-  const gl = adv.goals;
-  $('goals-card').hidden = !gl;
-  if (gl) {
-    $('goals-aim').textContent = tr('ritmo de {tier} (um elo acima do seu)', { tier: tr(TIER_PT[gl.aimTier] || gl.aimTier) });
-    const cell = (label, now, target, ok, extra) => h('div', { class: 'goal' }, h('b', { text: label }), h('span', { class: `goal-v ${ok ? 'up' : 'down'}`, text: String(now) }), h('span', { class: 'muted small', text: `meta ${target}${extra || ''}` }));
-    $('goals-body').replaceChildren(...(gl.cs ? [cell(t('CS/min'), gl.cs.now, gl.cs.target, gl.cs.ok, ` · ${gl.cs.diff >= 0 ? '+' : ''}${gl.cs.diff} CS`)] : []), cell(t('Visão/min'), gl.vision.now, gl.vision.target, gl.vision.ok));
-  }
-
-  // habilidades do oponente
-  $('kit-card').hidden = !adv.oppKit;
-  if (adv.oppKit) $('kit-body').replaceChildren(abilityBlock(adv.oppKit, ''));
-
-  // lane scouting
-  const sc = adv.scout || [];
-  $('scout').replaceChildren(...(sc.length ? sc.map((x) => {
-    const p = x.profile;
-    const rank = p && p.tier ? `${tierName(p.tier)} ${p.division || ''} · ${p.lp} ${t('PDL')}` : p ? tr('Sem elo solo') : x.error ? tr('Sem dados: {err}', { err: x.error }) : tr('Carregando…');
-    const wr = p && p.wins + p.losses ? `${Math.round((p.wins / (p.wins + p.losses)) * 100)}% em ${p.wins + p.losses} jogos` : '';
-    const mains = p ? p.champs.slice(0, 3).map((c) => c.name).join(', ') : '';
-    const on = x.onChamp ? `${tr('{n} jogos de {champ}', { n: x.onChamp.games, champ: x.champion })} (${Math.round((x.onChamp.wins / x.onChamp.games) * 100)}%)` : p ? tr('primeira vez de {champ} na temporada?', { champ: x.champion }) : '';
-    return h('div', { class: 'scout' },
-      x.championId ? h('img', { class: 'ic', src: champIcon(version, x.championId), alt: '' }) : h('span', { class: 'ic' }),
-      h('div', { style: 'min-width:0' },
-        h('div', { class: 'nm', text: `${x.who} · ${x.riotId}` }),
-        h('div', { class: 'why', text: [rank, wr].filter(Boolean).join(' · ') }),
-        h('div', { class: 'why', text: [on, mains && tr('mais joga: {list}', { list: mains })].filter(Boolean).join(' · ') })),
-      h('div', { class: 'scout-r' }, p && p.tier ? rankImg(p.tier) : '', p && p.hot ? h('span', { class: 'hot', text: 'em sequência' }) : ''));
-  }) : [h('p', { class: 'muted pad', text: 'Sem oponente de rota ou caçador identificado (ou Riot ID oculto).' })]));
-
-  $('enemies').replaceChildren(...state.enemies.map((e) => {
-    const r = listRow({ rank: String(e.level), id: e.championId, name: e.champion, why: `${e.scores.kills}/${e.scores.deaths}/${e.scores.assists} · ${e.scores.cs || 0} CS`, score: e.isDead ? `☠ ${Math.ceil(e.respawnTimer)}s` : '' });
-    if (e.isDead) r.classList.add('dead');
-    return r;
-  }));
-  showView('game');
 }
 
 /* ---------- roteamento ---------- */
@@ -1034,9 +987,7 @@ function renderHome(state) {
     const cell = (label, value, cls = '') => h('div', { class: 'elo-c' }, h('b', { text: label }), h('span', { class: `elo-v ${cls}`, text: value }));
     const champLine = (list) => list.map((c) => `${c.champion} ${c.wins}/${c.games}`).join(' · ') || '—';
     $('elo-body').replaceChildren(
-      h('div', { class: 'elo-c elo-main' }, rk2 ? rankImg(rk2.tier, 'rank-big') : '', h('div', {},
-        h('div', { class: 'strong', text: rk2 ? `${tierName(rk2.tier)} ${rk2.division || ''} · ${rk2.lp} ${t('PDL')}` : 'Sem elo' }),
-        h('div', { class: 'muted small', text: rk2 ? `${rk2.wins}V ${rk2.losses}D · ${Math.round((rk2.wins / Math.max(1, rk2.wins + rk2.losses)) * 100)}%` : '' }))),
+      eloTop(rk2),
       cell('Hoje', lp ? sign(lp.today) : '—', lp ? (lp.today > 0 ? 'up' : lp.today < 0 ? 'down' : '') : ''),
       cell('7 dias', lp ? sign(lp.week) : '—', lp ? (lp.week > 0 ? 'up' : lp.week < 0 ? 'down' : '') : ''),
       cell('Sequência', wk && wk.streak ? tr(wk.streak.wins ? (wk.streak.count === 1 ? '1 vitória' : '{n} vitórias') : (wk.streak.count === 1 ? '1 derrota' : '{n} derrotas'), { n: wk.streak.count }) : '—', wk && wk.streak ? (wk.streak.wins ? 'up' : 'down') : ''),
@@ -1072,7 +1023,7 @@ window.overlay.onAutoImport((r) => {
   }
 });
 
-/** Confirmação de importação: o botão vira "✓ Importado" com um pulso rosa e volta sozinho. */
+/** Confirmação de importação: o botão vira "✓ Importado" com um pulso violeta e volta sozinho. */
 function celebrate(btn) {
   if (!btn || !(btn instanceof HTMLElement)) return;
   if (!btn.dataset.label) btn.dataset.label = btn.textContent;
@@ -1341,7 +1292,7 @@ const ROLE_NAME = { top: 'Topo', jungle: 'Selva', middle: 'Meio', bottom: 'Atira
 let champView = null; // { id, role, data, runePage }
 
 function openChamp(id, role) {
-  champView = { id, role: role && role !== 'all' ? role : null, data: null, runePage: 0 };
+  champView = { id, role: role && role !== 'all' ? role : null, data: null, runePage: 0, tab: 'best', sel: null, vs: null };
   $('tl-main').hidden = true;
   $('tl-champ').hidden = false;
   $('content').scrollTop = 0;
@@ -1356,6 +1307,8 @@ function closeChamp() {
 async function loadChamp() {
   const cv = champView;
   if (!cv) return;
+  // cliente fechado: o patch dos ícones vem do processo principal (sem ele, itens e feitiços não carregam)
+  if (!version) version = await window.overlay.getDiagnostics().then((x) => x.ddVersion).catch(() => null);
   const d = await window.overlay.getChampDetail(cv.id, cv.role);
   if (champView !== cv) return;
   cv.data = d;
@@ -1467,106 +1420,6 @@ function buildText(d, page, role) {
   return lines.join('\n');
 }
 
-function drawChamp() {
-  const box = $('tl-champ');
-  const cv = champView;
-  if (!cv) return;
-  const d = cv.data;
-  const back = h('button', { class: 'btn ghost', type: 'button', text: '← Tier list' });
-  back.addEventListener('click', closeChamp);
-  const name = d ? d.champion.name : '';
-  const fav = cv.role && inPool(cv.id, name, cv.role);
-  const star = h('button', { class: `cd-star${fav ? ' on' : ''}`, type: 'button', text: fav ? '★' : '☆',
-    title: fav ? 'Tirar do seu pool desta rota' : 'Adicionar ao seu pool desta rota (sobe na sugestão de picks)' });
-  star.addEventListener('click', () => togglePool(cv.id, name, cv.role));
-  if (!cv.role) star.hidden = true;
-  const headL = h('div', { class: 'cd-head' },
-    version ? h('img', { class: 'cd-ico', src: champIcon(version, cv.id), alt: '' }) : null,
-    h('div', {}, h('div', { class: 'eyebrow', text: d && d.champion.title ? d.champion.title : 'Campeão' }),
-      h('div', { class: 'cd-name' }, h('h1', { text: name || cv.id }), star)));
-  const chips = [];
-  const pct = (x) => `${(x * (x <= 1 ? 100 : 1)).toFixed(1)}%`;
-  if (d && d.tier) chips.push(h('span', { class: `chip tier-${d.tier}`, text: `Tier ${['', 'S', 'A', 'B', 'C', 'D'][d.tier] || d.tier}` }));
-  if (d && d.winRate) chips.push(h('span', { class: 'chip', text: `${pct(d.winRate)} WR` }));
-  if (d && d.pickRate) chips.push(h('span', { class: 'chip', text: `${pct(d.pickRate)} pick` }));
-  if (d && d.banRate) chips.push(h('span', { class: 'chip', text: `${pct(d.banRate)} ban` }));
-  if (d && d.rank && d.rankPrev && d.rank !== d.rankPrev) {
-    const up = d.rank < d.rankPrev;
-    chips.push(h('span', { class: `chip ${up ? 'ok' : 'bad'}`, title: tr('Posição na tier list: {now}º (era {prev}º)', { now: d.rank, prev: d.rankPrev }), text: `${up ? '▲' : '▼'} ${Math.abs(d.rank - d.rankPrev)}` }));
-  }
-  if (d && d.patch && d.patch.verdict) chips.push(patchChip(d.patch));
-  chips.push(h('span', { class: 'chip', text: 'OP.GG' }));
-  const splash = h('img', { class: 'cd-splash', src: `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${cv.id}_0.jpg`, alt: '' });
-  splash.addEventListener('error', () => splash.remove());
-  const top = h('div', { class: 'cd-hero' }, splash, h('div', { class: 'cd-hero-in' },
-    h('div', { class: 'cd-top' }, back, headL), h('div', { class: 'chips' }, ...chips)));
-
-  const roles = (d && d.roles && d.roles.length ? d.roles : cv.role ? [cv.role] : []);
-  const seg = roles.length > 1 ? h('div', { class: 'seg' }, ...roles.map((r) => {
-    const b = h('button', { class: `seg-btn${r === cv.role ? ' on' : ''}`, type: 'button' }, roleImg(r, 'seg-role'), h('span', { text: ROLE_NAME[r] || r }));
-    b.addEventListener('click', () => { if (r === cv.role) return; cv.role = r; cv.data = null; cv.runePage = 0; drawChamp(); loadChamp(); });
-    return b;
-  })) : null;
-
-  if (!d || !d.guide) {
-    const msg = d && d.error ? tr('Sem dados do OP.GG: {err}', { err: d.error }) : tr('Carregando a build do OP.GG…');
-    box.replaceChildren(top, seg || '', h('section', { class: 'card' }, ...(d && d.error ? [] : [skel('build')]), h('p', { class: 'muted pad', text: msg })));
-    return;
-  }
-  const g = d.guide;
-  const pages = d.runePages || [];
-  const page = pages[cv.runePage] || pages[0] || null;
-
-  // build: runas | feitiços + itens
-  const left = h('div', { class: 'g-sec' });
-  if (page && page.runeTree) {
-    left.append(head(`${tr('Runas')} · ${page.view.primaryStyleName} + ${page.view.subStyleName}`),
-      runePageTabs(pages, cv.runePage, (i) => { cv.runePage = i; drawChamp(); }) || '');
-    const st = page.stats || {};
-    if (pages.length < 2 && (st.pickRate || st.winRate)) left.append(h('p', { class: 'muted small rp-one', text: `${Math.round((st.pickRate || 0) * 100)}% pick${st.winRate ? ` · ${(st.winRate * 100).toFixed(1)}% WR` : ''}` }));
-    left.append(editableRunes(page.runeTree, `c:${cv.id}:${cv.role}:${cv.runePage}`, drawChamp));
-  }
-  const right = h('div', { class: 'g-sec' });
-  if (g.spells.length) right.append(head('Feitiços'), drawSpells(g), h('div', { style: 'height:22px' }));
-  right.append(drawBuildPath(g));
-  const msg = h('span', { class: 'muted small' });
-  const imp = h('button', { class: 'btn primary', type: 'button', text: 'Importar runas e feitiços' });
-  imp.addEventListener('click', async () => {
-    msg.textContent = t('Importando…');
-    const edited = runeEdits.get(`c:${cv.id}:${cv.role}:${cv.runePage}`);
-    const res = edited ? await importWithEditedRunes(cv.id, edited, 'both', (w) => window.overlay.importBuild(cv.id, w, 0, cv.runePage, cv.role))
-      : await window.overlay.importBuild(cv.id, 'both', 0, cv.runePage, cv.role);
-    msg.textContent = res.ok ? tr('Importado: {what}.', { what: res.done.join(', ') }) : tr('Não consegui importar: {err}', { err: res.error });
-  });
-  const copyMsg = h('span', { class: 'muted small' });
-  const copy = h('button', { class: 'btn ghost', type: 'button', text: 'Copiar como texto' });
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(buildText(d, page, cv.role)); copyMsg.textContent = t('Copiado.'); } catch { copyMsg.textContent = t('Não consegui copiar.'); }
-    setTimeout(() => { copyMsg.textContent = ''; }, 2500);
-  });
-  const buildCard = h('section', { class: 'card' },
-    h('div', { class: 'card-h' }, h('h2', { text: `Build · ${t(ROLE_NAME[cv.role] || '')}` }), h('span', { class: 'spacer' }), seg || ''),
-    h('div', { class: 'g-grid' }, left, right),
-    cv.role ? buildLab({ id: cv.id, role: cv.role, skillIcons: g.skillIcons, vsOptions: [...(d.losesTo || []), ...(d.beats || [])].filter((c) => c.id).slice(0, 8).map((c) => ({ id: c.id, name: c.name })),
-      runeKey: `c:${cv.id}:${cv.role}:${cv.runePage}`, onRunes: (pg) => { runeEdits.set(`c:${cv.id}:${cv.role}:${cv.runePage}`, pg); drawChamp(); } }) : null,
-    g.skills.length ? h('div', { class: 'g-full' }, head('Ordem de habilidades'), skillSummary(g.skills), drawSkills(g)) : null,
-    d.kit ? abilityBlock(d.kit, 'g-full') : null,
-    h('div', { class: 'card-f' }, msg, copyMsg, copy, imp));
-
-  // counters e sinergias
-  const list = (title, rows, good, empty) => h('section', { class: 'card' },
-    h('div', { class: 'card-h' }, h('h2', { text: title })),
-    rows && rows.length ? h('div', { class: 'cd-list' }, ...rows.map((c) => champLine(c, cv.role, good))) : h('p', { class: 'muted pad', text: empty }));
-  const synTitle = `${tr('Melhores parceiros')}${d.partner ? ` · ${t(ROLE_NAME[d.partner])}` : ''}`;
-  const synEmpty = d.synergyError ? tr('Não consegui carregar: {err}', { err: d.synergyError }) : d.synergies ? 'Sem amostra suficiente.' : 'Carregando…';
-  const side = h('div', { class: 'cd-side' },
-    d.patch && d.patch.verdict ? patchCard(d.patch) : null,
-    list('Perde para', d.losesTo, false, 'Sem dados de counters.'),
-    list('Ganha de', d.beats, true, 'Sem dados de counters.'),
-    list(synTitle, d.synergies, true, synEmpty));
-  box.replaceChildren(top, h('div', { class: 'cd-grid' }, buildCard, side));
-}
-
 function goPage(p) {
   settingsOpen = false;
   if ((p === 'skins' || p === 'items') && !can(p)) { proWhy = p; p = 'pro'; } // abas do Pro: mostra os planos
@@ -1667,9 +1520,9 @@ function scoreChart(timeline) {
   svg.setAttribute('preserveAspectRatio', 'none');
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', timeline.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(' '));
-  p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#e34c71'); p.setAttribute('stroke-width', '2'); p.setAttribute('vector-effect', 'non-scaling-stroke');
+  p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#8f62ff'); p.setAttribute('stroke-width', '2'); p.setAttribute('vector-effect', 'non-scaling-stroke');
   svg.append(p);
-  return h('div', {}, svg, h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:#e34c71' }), document.createTextNode('OP Score ao longo da partida')),
+  return h('div', {}, svg, h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:#8f62ff' }), document.createTextNode('OP Score ao longo da partida')),
     h('span', { text: `de ${vals[0]} a ${vals[vals.length - 1]}` })));
 }
 
@@ -1773,12 +1626,12 @@ function goldChart(samples) {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   const line = (d, color, w = 2, dash = '') => { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', color); p.setAttribute('stroke-width', w); if (dash) p.setAttribute('stroke-dasharray', dash); p.setAttribute('vector-effect', 'non-scaling-stroke'); svg.append(p); };
-  line(`M0,${H / 2} L${W},${H / 2}`, '#30282d', 1, '4 4');
-  line(path('team'), '#e34c71', 2);
-  line(path('lane'), '#a3969c', 1.5);
+  line(`M0,${H / 2} L${W},${H / 2}`, '#2c2c37', 1, '4 4');
+  line(path('team'), '#8f62ff', 2);
+  line(path('lane'), '#9c9ca8', 1.5);
   return h('div', {}, svg, h('div', { class: 'legend' },
-    h('span', {}, h('i', { style: 'background:#e34c71' }), document.createTextNode('Ouro do time (itens)')),
-    h('span', {}, h('i', { style: 'background:#a3969c' }), document.createTextNode('Sua rota')),
+    h('span', {}, h('i', { style: 'background:#8f62ff' }), document.createTextNode('Ouro do time (itens)')),
+    h('span', {}, h('i', { style: 'background:#9c9ca8' }), document.createTextNode('Sua rota')),
     h('span', { text: tr('escala ±{v}', { v: fmtK(maxV) }) })));
 }
 
@@ -2040,7 +1893,6 @@ $('pn-open').addEventListener('click', () => { if (pn.version) window.overlay.op
 const pf = { tab: 'mastery', data: null, sel: null, cls: 'all', q: '', loading: false, sugMode: 'mine', cur: new Set(), sk: { q: '', own: 'all', rar: 'all', legacy: true, sort: 'rarity', limit: 60 } };
 const PF_TABS = [['mastery', 'Maestria'], ['style', 'Estilo de jogo']]; // coleção/skins ganhou aba própria (Skins)
 const PF_CLASSES = [['all', 'Todas'], ['Fighter', 'Lutadores'], ['Mage', 'Magos'], ['Assassin', 'Assassinos'], ['Marksman', 'Atiradores'], ['Tank', 'Tanques'], ['Support', 'Suportes']];
-const RARITY_CLS = { Suprema: 'ult', Mítica: 'myth', Exaltada: 'myth', Transcendente: 'myth', Lendária: 'leg', Épica: 'epic', Comum: 'com' };
 
 function ago(ts) {
   if (!ts) return tr('nunca');
@@ -2249,9 +2101,9 @@ function drawCollectionTab(d) {
     pfStat(String(c.legacy), 'Skins legado'));
   const jewels = c.jewels.length ? pfCard('Suas joias', h('div', { class: 'pf-jewels' }, ...c.jewels.map((j) => h('div', { class: 'pf-jewel' },
     h('img', { src: splashUrl(j.champion, j.num), alt: '', loading: 'lazy' }),
-    h('div', { class: 'pf-jt' }, h('b', { text: j.name }), h('span', { class: `rar ${RARITY_CLS[j.rarity] || ''}`, text: j.rarity })))))) : null;
+    h('div', { class: 'pf-jt' }, h('b', { text: j.name }), rarTag(j.rarity)))))) : null;
   const maxR = Math.max(1, ...c.byRarity.map((r) => r.count));
-  const rarity = pfCard('Por raridade', ...c.byRarity.map((r) => h('div', { class: 'pf-brow' }, h('span', { class: `rar ${RARITY_CLS[r.label] || ''}`, text: r.label }), h('div', { class: 'bar' }, h('div', { class: 'bar-fill', style: `width:${Math.round((r.count / maxR) * 100)}%` })), h('b', { text: String(r.count) }))));
+  const rarity = pfCard('Por raridade', ...c.byRarity.map((r) => h('div', { class: 'pf-brow' }, rarTag(r.label), h('div', { class: 'bar' }, h('div', { class: 'bar-fill', style: `width:${Math.round((r.count / maxR) * 100)}%` })), h('b', { text: String(r.count) }))));
   const most = pfCard('Campeões com mais skins', ...c.most.map((m) => h('div', { class: 'pf-mrow' },
     h('img', { class: 'ic', src: champIcon(d.version, m.id), alt: '' }), h('span', { class: 'nm', text: m.name }),
     h('div', { class: 'pf-segs' }, ...Array.from({ length: Math.min(m.total, 24) }, (_, i) => h('i', { class: i < m.owned ? 'on' : '' }))),
@@ -2276,7 +2128,7 @@ function drawCollectionTab(d) {
     sug.length ? h('div', { class: 'pf-sugs' }, ...sug.map((x) => h('div', { class: 'pf-sug' },
       h('img', { src: loadingUrl(x.champion, x.num), alt: '', loading: 'lazy' }),
       h('div', { class: 'pf-st' },
-        h('span', { class: `rar ${RARITY_CLS[x.rarity] || ''}`, text: x.rarity }),
+        rarTag(x.rarity),
         h('b', { text: x.name }),
         x.why ? h('span', { class: 'muted small', text: x.why }) : null,
         priceTag(x.price))))) : h('p', { class: 'muted pad', text: emptyTxt }));
@@ -2343,19 +2195,24 @@ function skinGallery(d) {
   legacy.firstChild.checked = f.legacy;
   legacy.firstChild.addEventListener('change', () => { f.legacy = legacy.firstChild.checked; f.limit = 60; drawProfile(); });
   const owned = all.filter((x) => x.owned).length;
+  const rarBtns = h('div', { class: 'sk-rars', role: 'group', 'aria-label': t('Raridade') }, ...rarities.map((r) => {
+    const b = h('button', { type: 'button', class: `sk-rar${f.rar === r ? ' on' : ''}`, 'aria-pressed': String(f.rar === r) }, r === 'all' ? null : rarGem(r), h('span', { text: r === 'all' ? 'Toda raridade' : r }));
+    b.addEventListener('click', () => { f.rar = r; f.limit = 60; drawProfile(); });
+    return b;
+  }));
   const tiles = list.slice(0, f.limit).map((x) => h('div', { class: `sk-tile${x.owned ? ' owned' : ''}`, title: `${x.name} · ${x.rarity}${x.chromas ? ` · ${x.chromas} cromas` : ''}` },
     h('img', { src: loadingUrl(x.champion, x.num), alt: '', loading: 'lazy' }),
     x.owned ? h('span', { class: 'sk-own', text: '✓ sua' }) : null,
-    h('div', { class: 'sk-info' }, h('span', { class: `rar ${RARITY_CLS[x.rarity] || ''}`, text: x.rarity }), h('b', { text: x.name }), x.owned ? null : priceTag(x.price))));
+    h('div', { class: 'sk-info' }, rarTag(x.rarity), h('b', { text: x.name }), x.owned ? null : priceTag(x.price))));
   const more = list.length > f.limit ? h('button', { class: 'btn ghost sk-more', type: 'button', text: tr('Mostrar mais ({n} restantes)', { n: list.length - f.limit }) }) : null;
   if (more) more.addEventListener('click', () => { f.limit += 60; drawProfile(); });
   return pfCard(null,
     h('div', { class: 'pf-toolbar' }, h('div', { class: 'pf-ch', text: tr('Todas as skins · você tem {a} de {b}', { a: owned, b: all.length }) })),
     h('div', { class: 'pf-toolbar sk-filters' }, search,
       sel('sk-own', [['all', 'Todas'], ['yes', 'Tenho'], ['no', 'Não tenho']], f.own, (v) => { f.own = v; }),
-      sel('sk-rar', rarities.map((r) => [r, r === 'all' ? 'Toda raridade' : r]), f.rar, (v) => { f.rar = v; }),
       sel('sk-sort', [['rarity', 'Raridade'], ['champion', 'Campeão'], ['recent', 'Mais recentes']], f.sort, (v) => { f.sort = v; }),
       legacy, h('span', { class: 'muted small', text: `${list.length} skin${list.length === 1 ? '' : 's'}` })),
+    rarBtns,
     list.length ? h('div', { class: 'skin-grid' }, ...tiles) : emptyState(t('Nenhuma skin com esses filtros'), t('Tire um filtro para ver mais.')),
     more);
 }

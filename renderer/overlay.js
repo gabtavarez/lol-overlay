@@ -5,16 +5,8 @@ window.addEventListener('unhandledrejection', (e) => { try { const r = e.reason 
 const $ = (id) => document.getElementById(id);
 translateDom(document.body); // títulos fixos dos painéis no idioma escolhido
 
-// ?preview=<painel>&v=<patch>: mostra só aquele painel com dados de exemplo (usado nas Configurações para explicar cada overlay).
-const PARAMS = new URLSearchParams(location.search);
-const PREVIEW_ONLY = PARAMS.get('preview');
-if (!window.overlay) {
-  const noop = () => {};
-  window.overlay = new Proxy({}, { get: (_t, k) => (k === 'getSettings' ? async () => ({}) : noop) });
-}
 const boxes = { buys: $('buys'), info: $('info'), gold: $('goldbox'), timers: $('timersbox'), kit: $('kitbox'), goals: $('goalsbox'), coach: $('coachbox') };
 let enabled = {};
-const extras = { recall: $('recall'), matchup: $('matchup'), alerts: $('alerts') };
 
 const BASE_WIDTH = 330;
 let lastState = null;
@@ -27,7 +19,7 @@ let full = true; // false = só o coach fixo na tela (TAB solto)
 
 // Partida de exemplo (modo mover/testar e as prévias das Configurações): Ahri x Zed aos 14 min.
 function sampleState(version) {
-  const v = version || PARAMS.get('v') || null;
+  const v = version || null;
   const enemy = (championId, champion, spells, k, d, a, level) => ({ championId, champion, riotId: `${champion}#BR1`, spells, level, scores: { kills: k, deaths: d, assists: a }, items: [] });
   const enemies = [enemy('Darius', 'Darius', ['SummonerFlash', 'SummonerTeleport'], 2, 1, 0, 11), enemy('LeeSin', 'Lee Sin', ['SummonerFlash', 'SummonerSmite'], 3, 2, 4, 10),
     enemy('Zed', 'Zed', ['SummonerFlash', 'SummonerDot'], 4, 1, 1, 11), enemy('Jinx', 'Jinx', ['SummonerFlash', 'SummonerHeal'], 1, 2, 2, 9), enemy('Thresh', 'Thresh', ['SummonerFlash', 'SummonerExhaust'], 0, 2, 5, 8)];
@@ -46,7 +38,7 @@ function sampleState(version) {
         boots: { due: true, hasBasic: true,
           primary: { id: 3020, name: 'Sapatos do Feiticeiro', reason: 'Bota da build do meta', missing: 800, needGold: 0, canBuy: true },
           alt: { id: 3111, name: 'Passos de Mercúrio', reason: 'Zed e Lissandra com controle de grupo: tenacidade', strong: true, missing: 850, needGold: 0, canBuy: true } },
-        recall: 'Você tem 1240 g: volte e compre a bota.',
+        recall: 'Você tem 1240 g: volte e feche a bota: Sapatos do Feiticeiro.',
         matchup: { vs: 'Zed', tip: 'Guarde o E para quando ele usar a sombra (W).' }, notes: [],
       },
       alerts: [{ text: 'Darius: corta a sua cura' }],
@@ -66,44 +58,30 @@ function sampleState(version) {
   };
 }
 
-const fmtK = (g) => (g >= 1000 ? `${(g / 1000).toFixed(1)}k` : String(g));
-const signed = (d) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtK(Math.abs(d))}`;
-
-function goldSide(p, version, cls) {
-  const img = p && p.champId && version ? h('img', { class: 'g-champ', src: champIcon(version, p.champId), alt: p.name, title: p.name }) : h('span', { class: 'g-champ' });
-  return h('div', { class: `g-side ${cls}${p && p.me ? ' me' : ''}` }, img, h('span', { class: 'g-val', text: p ? fmtK(p.gold) : '—' }));
-}
-
 function renderGold(gold, version) {
   if (!gold) return;
   const td = $('team-diff');
-  td.textContent = signed(gold.team.diff);
-  td.className = gold.team.diff >= 0 ? 'up' : 'down';
-  const max = Math.max(1000, ...gold.lanes.map((l) => Math.abs(l.diff)));
-  $('gold-rows').replaceChildren(...gold.lanes.map((l) => {
-    const pct = Math.round((Math.abs(l.diff) / max) * 50);
-    const bar = h('div', { class: 'g-bar' }, h('div', { class: `g-fill ${l.diff >= 0 ? 'up' : 'down'}`, style: l.diff >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%` }));
-    return h('div', { class: 'g-row' },
-      goldSide(l.ally, version, 'ally'),
-      h('div', { class: 'g-mid' }, h('div', { class: `g-diff ${l.diff >= 0 ? 'up' : 'down'}`, text: signed(l.diff) }), bar, h('div', { class: 'g-role', text: l.role })),
-      goldSide(l.enemy, version, 'enemy'));
-  }));
+  td.textContent = tr('time {d}', { d: gpDiff(gold.team.diff) });
+  td.className = gpTone(gold.team.diff);
+  gpOnce($('gold-rows'), [version, gold.lanes], () => {
+    const max = gpMax(gold.lanes);
+    const role = { Topo: 'top', Selva: 'jungle', Meio: 'middle', Atirador: 'bottom', Suporte: 'utility' };
+    $('gold-rows').replaceChildren(...gold.lanes.map((l) => h('div', { class: `g-row${l.ally && l.ally.me ? ' me' : ''}` },
+      gpChamp(version, l.ally && l.ally.champId, 'g-champ'), role[l.role] ? svgIcon(role[l.role]) : h('span'), gpTrack(l.diff, max),
+      h('b', { class: gpTone(l.diff) }, gpText(gpDiff(l.diff))), gpChamp(version, l.enemy && l.enemy.champId, 'g-champ'))));
+  });
 }
 
-/* ---------- habilidades do oponente e metas ---------- */
 function renderKit(kit) {
   if (!kit) return;
-  $('kit-src').textContent = kit.champion;
-  $('kit').replaceChildren(...kit.abilities.map((a) => h('div', { class: `k-row${a.key === 'R' ? ' ult' : ''}` }, h('b', { text: a.key }), h('span', { class: 'k-name', text: a.name }), h('span', { class: 'k-cd', text: a.key === 'R' && kit.ult && kit.ult.cd ? `${kit.ult.cd} s agora` : a.cd }))));
+  $('kit-title').textContent = tr('Recargas de {champ}', { champ: kit.champion });
+  gpOnce($('kit'), kit, () => $('kit').replaceChildren(gpKit(kit, false)));
 }
 const TIER_PT = { IRON: 'Ferro', BRONZE: 'Bronze', SILVER: 'Prata', GOLD: 'Ouro', PLATINUM: 'Platina', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Mestre', GRANDMASTER: 'Grão-Mestre', CHALLENGER: 'Desafiante' };
 function renderGoals(g) {
   if (!g) return;
-  $('goals-aim').textContent = `ritmo de ${TIER_PT[g.aimTier] || g.aimTier}`;
-  const row = (label, now, target, ok, extra) => h('div', { class: 'g-goal' }, h('span', { text: label }), h('b', { class: ok ? 'up' : 'down', text: String(now) }), h('span', { class: 'muted', text: `meta ${target}${extra || ''}` }));
-  $('goals').replaceChildren(
-    ...(g.cs ? [row('CS/min', g.cs.now, g.cs.target, g.cs.ok, ` · ${g.cs.diff >= 0 ? '+' : ''}${g.cs.diff} CS`)] : []),
-    row('Visão/min', g.vision.now, g.vision.target, g.vision.ok));
+  $('goals-aim').textContent = t(TIER_PT[g.aimTier] || g.aimTier);
+  gpOnce($('goals'), g, () => $('goals').replaceChildren(gpGoals(g, true)));
 }
 
 /* ---------- coach de rota ---------- */
@@ -121,18 +99,26 @@ function renderCoach(c) {
 function renderInfo(advice, state) {
   const ph = advice.phases;
   $('phases').hidden = !ph;
-  if (ph) $('phases').replaceChildren(...ph.map((p) => h('div', { class: `ph ${p.verdict}` }, h('b', { text: p.label }), h('span', { text: p.text }))));
-  $('info-vs').textContent = state && state.laneOpponent ? `vs ${state.laneOpponent.champion}` : '';
+  if (ph) {
+    const rival = (state && state.laneOpponent && state.laneOpponent.champion) || t('oponente');
+    gpOnce($('phases'), [ph, rival], () => $('phases').replaceChildren(gpPhases(ph, rival)));
+  }
+  $('info-vs').textContent = state && state.laneOpponent ? tr('contra {champ}', { champ: state.laneOpponent.champion }) : '';
   const kit = advice.oppKit;
   const ultLine = kit && kit.ult && kit.ult.cd ? h('div', { class: 'note', text: t('Ult de {champ}: {cd} s de recarga (rank {rank})', { champ: kit.champion, cd: kit.ult.cd, rank: kit.ult.rank }) }) : null;
   const sc = advice.scout || [];
+  const alerts = advice.alerts || [];
+  $('alerts').hidden = !alerts.length;
+  gpOnce($('alerts'), alerts.map((a) => a.text), () => $('alerts').replaceChildren(...alerts.map((a) => h('div', { class: 'gp-alert' }, svgIcon('alert'), h('span', {}, gpText(a.text))))));
+  $('matchup').textContent = gpTip(advice.buys);
+  $('matchup').hidden = !$('matchup').textContent;
   $('scout').hidden = !sc.length && !ultLine;
   $('scout').replaceChildren(...(ultLine ? [ultLine] : []), ...sc.map((x) => {
     const p = x.profile;
-    const rank = p && p.tier ? `${p.tier[0]}${p.tier.slice(1).toLowerCase()} ${p.division || ''}` : p ? t('Sem elo') : x.error || '…';
+    const rank = p && p.tier ? `${t(TIER_PT[p.tier] || p.tier)} ${p.division || ''}`.trim() : p ? t('Sem elo') : x.error || '…';
     const wr = p && p.wins + p.losses ? ` · ${Math.round((p.wins / (p.wins + p.losses)) * 100)}%` : '';
     const on = x.onChamp ? ` · ${t('{n} jogos de {champ}', { n: x.onChamp.games, champ: x.champion })}` : p ? ` · ${t('novo de {champ}?', { champ: x.champion })}` : '';
-    return h('div', { class: 'sc-row' }, h('b', { text: `${t(x.who)}: ${x.champion}` }), h('span', { text: `${rank}${wr}${on}${p && p.hot ? ` · ${t('em sequência')}` : ''}` }));
+    return h('div', { class: 'sc-row' }, h('b', { text: `${t(x.who)}: ${x.champion}` }), p && p.tier ? rankImg(p.tier, 'sc-crest') : null, h('span', { text: `${rank}${wr}${on}${p && p.hot ? ` · ${t('em sequência')}` : ''}` }));
   }));
 }
 
@@ -160,7 +146,7 @@ function renderTimers(state) {
   if (state.gameTime + 30 < markGame) marks.clear(); // nova partida
   markGame = state.gameTime;
   const v = state.assets.version;
-  $('obj').replaceChildren(...((state.advice && state.advice.timers) || []).map((t) => h('div', { class: `t-obj${t.in === 0 ? ' live' : ''}` }, h('span', { text: t.label }), h('b', { text: t.in === 0 ? 'vivo' : mm(t.in) }))));
+  $('obj').replaceChildren(...((state.advice && state.advice.timers) || []).map((t) => h('div', { class: `t-obj${t.in === 0 ? ' live' : ''}` }, h('span', { text: t.label }), h('b', { text: t.in === 0 ? tr('vivo') : mm(t.in) }))));
   $('spells').replaceChildren(...state.enemies.map((e) => h('div', { class: 't-enemy' },
     e.championId && v ? h('img', { class: 't-champ', src: champIcon(v, e.championId), alt: '' }) : h('span', { class: 't-champ' }),
     ...(e.spells || []).map((sp) => {
@@ -247,9 +233,8 @@ function draw() {
   }
   lastCoachSig = null;
   if (inGame && !sample) {
-    $('gold').textContent = `${lastState.me.gold} g`;
-    renderBuyList($('list'), advice.buys, lastState.assets.version);
-    renderExtras(extras, advice);
+    $('gold').textContent = `${gpNum(lastState.me.gold)} g`;
+    gpBuys($('list'), advice.buys, lastState.assets.version, { mode: lastState.modeKind || null, practice: String(lastState.gameMode || '').toUpperCase() === 'PRACTICETOOL' });
     renderGold(advice.gold, lastState.assets.version);
     renderInfo(advice, lastState);
     renderTimers(lastState);
@@ -259,9 +244,8 @@ function draw() {
   } else if (sample) {
     const st = sampleState(lastState && lastState.assets && lastState.assets.version);
     const v = st.assets.version;
-    $('gold').textContent = `${st.me.gold} g`;
-    renderBuyList($('list'), st.advice.buys, v);
-    renderExtras(extras, st.advice);
+    $('gold').textContent = `${gpNum(st.me.gold)} g`;
+    gpBuys($('list'), st.advice.buys, v, {});
     renderGold(st.advice.gold, v);
     renderInfo(st.advice, st);
     if (!marks.size) marks.set('Zed#BR1:SummonerFlash', st.gameTime + 212); // exemplo: Flash do Zed marcado
@@ -271,10 +255,6 @@ function draw() {
     renderCoach(st.advice.coach);
   }
   reportHits();
-  if (PREVIEW_ONLY) {
-    for (const [name, el] of Object.entries(boxes)) el.hidden = name !== PREVIEW_ONLY;
-    $('edit-bar').hidden = true;
-  }
 }
 
 /* ---------- arrastar e redimensionar (também durante a partida, com TAB pressionado) ---------- */
@@ -345,9 +325,8 @@ for (const [name, el] of Object.entries(boxes)) {
 
 $('move-done').addEventListener('click', () => window.overlay.toggleMoveMode());
 
-window.overlay.onState((state) => { if (PREVIEW_ONLY) return; lastState = state; draw(); });
+window.overlay.onState((state) => { lastState = state; draw(); });
 window.overlay.onSettings((s) => {
-  if (PREVIEW_ONLY) return;
   enabled = (s.overlay && s.overlay.enabled) || {};
   sizeSetting = (s.overlay && s.overlay.size) || 'auto';
   Object.keys(boxes).forEach(apply);
@@ -358,7 +337,6 @@ window.overlay.onMoveMode((on) => { moving = on; draw(); });
 if (window.overlay.onFull) window.overlay.onFull((on) => { full = on; draw(); });
 window.overlay.onPreview((on) => { previewing = on; draw(); });
 window.overlay.getSettings().then((s) => {
-  if (PREVIEW_ONLY) return;
   if (s && s.overlay && s.overlay.panels) panels = { ...panels, ...s.overlay.panels };
   enabled = (s && s.overlay && s.overlay.enabled) || {};
   sizeSetting = (s && s.overlay && s.overlay.size) || 'auto';
@@ -368,10 +346,3 @@ window.addEventListener('resize', () => Object.keys(boxes).forEach(apply));
 Object.keys(boxes).forEach(apply);
 window.overlay.ready();
 
-if (PREVIEW_ONLY) {
-  previewing = true;
-  panels[PREVIEW_ONLY] = { x: 6, y: 6, scale: 1 };
-  Object.keys(boxes).forEach(apply);
-  document.body.classList.add('preview');
-  draw();
-}

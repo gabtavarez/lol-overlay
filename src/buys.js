@@ -524,14 +524,14 @@ function buyAdvice({ state, build, dd, flags = defaultFlags, memory = null }) {
     const foco = who(apT.length ? apT : t, (x) => x.w * x.d.ap);
     // rota ganha alivia a defesa, mas não contra um inimigo fed
     react('mr', (52 + Math.max(0, apShare - 0.55) * 90 + carryBoost(carryAp) + (monoAP ? 14 : 0)) * (carryAp && carryAp.fed ? 1 : defFactor),
-      carryAp && carryAp.fed ? tr('Resistência mágica: {champ} está fed', { champ: foco }) : monoAP ? tr('Time inimigo com {n} campeões AP: RM é prioridade', { n: apCount }) : tr('Resistência mágica: dano inimigo mais AP · foco: {champs}', { champs: foco }),
+      carryAp && carryAp.fed ? tr('Resistência mágica: {champ} está fed', { champ: who([carryAp], (x) => x.w) }) : monoAP ? tr('Time inimigo com {n} campeões AP: RM é prioridade', { n: apCount }) : tr('Resistência mágica: dano inimigo mais AP · foco: {champs}', { champs: foco }),
       ids([...t].filter((x) => x.d.ap >= 0.5).sort((a, b) => b.w * b.d.ap - a.w * a.d.ap)));
   }
   if (adShare >= 0.55 || monoAD || (carryAd && carryAd.fed)) {
     const adT = t.filter((x) => x.d.ad >= 0.5);
     const foco = who(adT.length ? adT : t, (x) => x.w * x.d.ad);
     react('armor', (52 + Math.max(0, adShare - 0.55) * 90 + carryBoost(carryAd) + (monoAD ? 14 : 0)) * (carryAd && carryAd.fed ? 1 : defFactor),
-      carryAd && carryAd.fed ? tr('Armadura: {champ} está fed', { champ: foco }) : monoAD ? tr('Time inimigo quase todo AD ({n}): armadura é prioridade', { n: adCount }) : tr('Armadura: dano inimigo mais AD · foco: {champs}', { champs: foco }),
+      carryAd && carryAd.fed ? tr('Armadura: {champ} está fed', { champ: who([carryAd], (x) => x.w) }) : monoAD ? tr('Time inimigo quase todo AD ({n}): armadura é prioridade', { n: adCount }) : tr('Armadura: dano inimigo mais AD · foco: {champs}', { champs: foco }),
       ids([...t].filter((x) => x.d.ad >= 0.5).sort((a, b) => b.w * b.d.ad - a.w * a.d.ad)));
   }
   // Bota: decisão à parte, em destaque no overlay (não disputa espaço com os itens lendários)

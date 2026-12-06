@@ -1,5 +1,33 @@
 [
     {
+        "version": "0.61.0",
+        "title": "Páginas novas e prévia do VALORANT",
+        "items": [
+            "Atualização sem o erro \"Não é possível fechar o Nexo\" e limpeza da instalação antiga.",
+            "Tier list com filtro por elo, Perfil com seu elo e Histórico com a arte do campeão.",
+            "Itens por categoria e Patch notes com arte e resumo; correções na página de Skins.",
+            "Prévia do VALORANT: visão geral, pós-partida, agentes e mapas, com dados de exemplo."
+        ],
+        "en": {
+            "title": "New pages and a VALORANT preview",
+            "items": [
+                "Updates no longer fail with \"Cannot close Nexo\", and the old install is cleaned up.",
+                "Tier list filtered by rank, Profile with your rank and History with champion art.",
+                "Items by category and Patch notes with art and a summary; fixes on the Skins page.",
+                "VALORANT preview: overview, post-match, agents and maps, with sample data."
+            ]
+        },
+        "es": {
+            "title": "Páginas nuevas y adelanto de VALORANT",
+            "items": [
+                "La actualización ya no falla con \"No se puede cerrar Nexo\" y limpia la instalación vieja.",
+                "Tier list filtrada por rango, Perfil con tu rango e Historial con el arte del campeón.",
+                "Objetos por categoría y Patch notes con arte y resumen; arreglos en la página de Skins.",
+                "Vista previa de VALORANT: resumen, post-partida, agentes y mapas, con datos de ejemplo."
+            ]
+        }
+    },
+    {
         "version": "0.60.0",
         "title": "Visual violeta, partida e build novos",
         "items": [

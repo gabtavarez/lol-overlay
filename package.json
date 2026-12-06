@@ -69,6 +69,7 @@
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true,
+      "include": "build/installer.nsh",
       "artifactName": "Nexo-Setup-${version}.${ext}"
     },
     "portable": {

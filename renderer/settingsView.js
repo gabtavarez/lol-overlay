@@ -77,7 +77,9 @@ const stToggle = (key, label, hint, on, patchOf) => stRow(label, hint, stSwitch(
 /** Escolha única em botões. options: [valor, texto, ícone?, contagem?] */
 function stSeg(key, label, options, value, onPick) {
   return h('div', { class: 'st-seg', role: 'group', 'aria-label': t(label) }, ...options.map(([v, text, ico, count]) => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(v === value) }, ico ? svgIcon(ico) : null, h('span', { text }));
+    // rotas usam o ícone oficial do LoL (o mesmo da tier list); o resto, os ícones do app
+    const art = !ico ? null : ST_ROLES.includes(ico) ? roleImg(ico, 'st-role') : svgIcon(ico);
+    const b = h('button', { type: 'button', 'aria-pressed': String(v === value) }, art, h('span', { text }));
     if (count !== undefined) {
       const n = h('small', { text: count ? String(count) : '' });
       n.dataset.count = v;

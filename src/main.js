@@ -46,6 +46,7 @@ const { championFit, mainRoleOf } = require('./fit');
 const { applyBlind } = require('./blind');
 const { diffChampion, verdict } = require('./patchDiff');
 const { createPatchNotes } = require('./patchNotes');
+const valorant = require('./valorant');
 const profileView = require('./profileView');
 const { tweakForMatchup, describeChanges } = require('./matchupTweaks');
 const { reviewMatch } = require('./matchReview');
@@ -1716,6 +1717,8 @@ function registerIpc() {
     }
   });
 
+  // VALORANT (protótipo): dados de exemplo até a Riot liberar a chave de produção com login Riot
+  ipcMain.handle('valorant:data', () => valorant.sampleData());
   ipcMain.handle('history:list', () => recorder.list().map((r) => ({ id: r.id, at: r.at, champion: r.champion, result: r.result, duration: r.duration, final: r.final, role: r.role, opponent: r.opponent, mode: r.mode, good: r.analysis.good.length, bad: r.analysis.bad.length })));
   ipcMain.handle('history:get', (_e, id) => {
     const rec = recorder.get(String(id));
@@ -1971,6 +1974,7 @@ app.whenReady().then(() => {
         send: (s) => send('update', s),
         log: (m) => logger.log(m),
         isEnabled: () => settings.get().autoUpdate,
+        beforeInstall: stopBackground,
       });
       setTimeout(() => updater.check(), 8000);
       // confere a cada 30 min: com o app aberto por horas, a atualização baixada já é a mais recente
@@ -1983,14 +1987,17 @@ app.whenReady().then(() => {
   }
 });
 
-app.on('will-quit', () => {
+/** Para atalhos, hooks e motores (ao sair e antes de instalar uma atualização). Pode rodar duas vezes. */
+function stopBackground() {
   quitting = true;
   globalShortcut.unregisterAll();
   if (remote && remote.flushSync) remote.flushSync();
   try { require('uiohook-napi').uIOhook.stop(); } catch { /* hook não iniciado */ }
-  if (keyPoller) keyPoller.kill();
+  if (keyPoller) { keyPoller.kill(); keyPoller = null; }
   if (liveEngine) liveEngine.stop();
   if (lcuEngine) lcuEngine.stop();
-});
+}
+
+app.on('will-quit', stopBackground);
 
 app.on('window-all-closed', () => app.quit());

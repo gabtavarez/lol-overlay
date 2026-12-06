@@ -39,13 +39,13 @@ function playerLabel(p) {
 
 let page = 'auto'; // 'auto' = segue a fase (início/champ select/partida); 'tierlist' | 'history' = abas fixas
 let lastView = 'waiting';
-const VIEWS = ['waiting', 'select', 'game', 'profile', 'skins', 'items', 'tierlist', 'history', 'patches', 'pro', 'settings'];
+const VIEWS = ['waiting', 'select', 'game', 'profile', 'skins', 'items', 'tierlist', 'history', 'patches', 'pro', 'settings', 'val-home', 'val-matches', 'val-agents', 'val-maps'];
 function showView(name) {
   if (name && name !== lastView && page === 'home') page = 'auto'; // mudou de fase (ex.: champ select -> partida): volta a seguir a fase
   if (name) lastView = name;
   const v = settingsOpen ? 'settings' : page === 'home' ? 'waiting' : page !== 'auto' ? page : lastView;
   for (const id of VIEWS) $(id).hidden = v !== id;
-  const navOf = { waiting: 'nav-home', select: 'nav-select', game: 'nav-game', profile: 'nav-profile', skins: 'nav-skins', items: 'nav-items', tierlist: 'nav-tier', history: 'nav-history', patches: 'nav-patches', pro: 'nav-pro', settings: 'gear' };
+  const navOf = { waiting: 'nav-home', select: 'nav-select', game: 'nav-game', profile: 'nav-profile', skins: 'nav-skins', items: 'nav-items', tierlist: 'nav-tier', history: 'nav-history', patches: 'nav-patches', pro: 'nav-pro', settings: 'gear', 'val-home': 'nav-val-home', 'val-matches': 'nav-val-matches', 'val-agents': 'nav-val-agents', 'val-maps': 'nav-val-maps' };
   for (const [view, id] of Object.entries(navOf)) $(id).classList.toggle('on', v === view);
   $('nav-select').querySelector('.live').hidden = lastView !== 'select';
   $('nav-game').querySelector('.live').hidden = lastView !== 'game';
@@ -82,17 +82,17 @@ async function hoverInClient(id, name, kind) {
   $('cs-msg').textContent = res.ok ? (kind === 'ban' ? tr('{name} marcado no cliente para banir (falta travar).', { name }) : tr('{name} marcado no cliente (falta travar).', { name })) : tr('Não consegui marcar {name} no cliente: {err}', { name, err: res.error });
 }
 
-/** Topo com a arte (splash) do campeão atrás do título; sem campeão volta ao topo simples. */
-function setHero(head, champId) {
+/** Topo com a arte (splash) do campeão atrás do título; sem campeão volta ao topo simples. `src` troca a arte (ex.: imagem do patch). */
+function setHero(head, champId, src = champId ? splashUrl(champId, 0) : null) {
   if (!head) return;
   let img = head.querySelector('.hero-splash');
-  if (!champId) { head.classList.remove('hero'); if (img) img.remove(); return; }
+  if (!src) { head.classList.remove('hero'); if (img) img.remove(); return; }
   head.classList.add('hero');
-  const src = splashUrl(champId, 0);
   if (!img) {
     img = h('img', { class: 'hero-splash', alt: '' });
-    img.addEventListener('error', () => { img.hidden = true; });
-    img.addEventListener('load', () => { img.hidden = false; });
+    // se a arte não carregar, volta ao topo simples (sem caixa escura vazia)
+    img.addEventListener('error', () => { img.hidden = true; head.classList.remove('hero'); });
+    img.addEventListener('load', () => { img.hidden = false; head.classList.add('hero'); });
     head.prepend(img);
   }
   if (img.dataset.src !== src) { img.dataset.src = src; img.hidden = true; img.src = src; }
@@ -1195,9 +1195,31 @@ let tlRole = 'all';
 let tlElo = 'EMERALD_PLUS';
 const TL_ELO_PT = { ALL: 'Todos os elos', GOLD: 'Ouro', PLATINUM_PLUS: 'Platina+', EMERALD_PLUS: 'Esmeralda+', DIAMOND_PLUS: 'Diamante+', MASTER_PLUS: 'Mestre+', CHALLENGER: 'Desafiante' };
 try { tlElo = localStorage.getItem('tlElo') || tlElo; } catch { /* sem storage */ }
+if (!TL_ELO_PT[tlElo]) tlElo = 'EMERALD_PLUS';
+// Do mais baixo ao mais alto; o emblema é o do elo de entrada da faixa (Platina+ -> Platina).
+const TL_ELOS = [['ALL', null], ['GOLD', 'GOLD'], ['PLATINUM_PLUS', 'PLATINUM'], ['EMERALD_PLUS', 'EMERALD'], ['DIAMOND_PLUS', 'DIAMOND'], ['MASTER_PLUS', 'MASTER'], ['CHALLENGER', 'CHALLENGER']];
 const pc = (x) => `${(x * 100).toFixed(1)}%`;
 let tlBuffsOnly = false;
 const tlChange = (id) => (id && tl && tl.changes && tl.changes.map ? tl.changes.map[id] || null : null);
+
+/** Filtro de elo: um botão por faixa, com o emblema do elo. "Todos" mostra três escudos pequenos. */
+function tlEloButtons() {
+  const box = $('tl-elos');
+  box.replaceChildren(...TL_ELOS.map(([k, tier]) => {
+    const on = k === tlElo;
+    const art = tier ? rankEmblem(tier, 'elo-opt-emb')
+      : h('span', { class: 'elo-opt-all', 'aria-hidden': 'true' }, ...['SILVER', 'GOLD', 'EMERALD'].map((x) => h('img', { src: rankIconUrl(x), alt: '' })));
+    const b = h('button', { class: `elo-opt${on ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(on) },
+      art, h('span', { class: 'elo-opt-name', text: TL_ELO_PT[k] }));
+    b.addEventListener('click', () => {
+      if (k === tlElo) return;
+      tlElo = k;
+      try { localStorage.setItem('tlElo', tlElo); } catch { /* sem storage */ }
+      tl = null; tlEloButtons(); tlRoleButtons(); drawTierList(); loadTierList();
+    });
+    return b;
+  }));
+}
 
 function tlRoleButtons() {
   // Fora de Esmeralda+ a lista é montada campeão a campeão: uma rota por vez.
@@ -1260,10 +1282,12 @@ function drawTierList() {
   rows.sort(order);
   if (!rows.length) { body.replaceChildren(h('section', { class: 'panel' }, emptyState(t('Nenhum campeão encontrado'), t('Tente outro nome ou outra rota.')))); return; }
 
+  // trilho do tier: letra grande e quantos campeões tem nele
+  const rail = (letter, n) => h('div', { class: 'tl-rail' }, h('span', { class: 'tl-letter', text: letter }), h('span', { class: 'tl-count', text: String(n) }));
   // Seu pool (estrela na página do campeão) aparece fixo no topo
   const mine = rows.filter((r) => r.id && inPool(r.id, r.name, r.role));
   const pinned = mine.length && !q ? h('section', { class: 'tl-group tPool' },
-    h('div', { class: 'tl-rail' }, h('span', { class: 'tl-letter', text: '★' })),
+    rail('★', mine.length),
     h('div', { class: 'tl-grid' }, ...mine.map((r) => tlTile(r, tlRole === 'all')))) : null;
   if (sort !== 'tier') {
     body.replaceChildren(...[pinned, h('section', { class: 'tl-group' }, h('div', { class: 'tl-grid' }, ...rows.map((r) => tlTile(r, tlRole === 'all'))))].filter(Boolean));
@@ -1273,7 +1297,7 @@ function drawTierList() {
     const list = rows.filter((r) => Math.min(5, Math.max(1, r.tier)) === n);
     if (!list.length) return null;
     return h('section', { class: `tl-group t${letter}` },
-      h('div', { class: 'tl-rail' }, h('span', { class: 'tl-letter', text: letter })),
+      rail(letter, list.length),
       h('div', { class: 'tl-grid' }, ...list.map((r) => tlTile(r, tlRole === 'all'))));
   }).filter(Boolean));
 }
@@ -1431,6 +1455,7 @@ function goPage(p) {
   if (p === 'patches') loadPatches();
   if (p === 'profile' || p === 'skins') loadProfile();
   if (p === 'items') loadItems();
+  if (p.startsWith('val-')) loadValorant(p); // VALORANT (valorantView.js)
 }
 $('nav-tier').addEventListener('click', () => goPage('tierlist'));
 $('nav-history').addEventListener('click', () => goPage('history'));
@@ -1482,8 +1507,9 @@ async function loadHistory(force = false) {
     const kda = g ? `${me.stats.kills}/${me.stats.deaths}/${me.stats.assists}` : `${it.local.final.kills}/${it.local.final.deaths}/${it.local.final.assists}`;
     const dur = g ? g.duration : it.local.duration;
     const sub = [kda, mmss(dur), g ? TYPE_PT[g.type] || g.type : 'gravada pelo app', new Date(it.at).toLocaleDateString('pt-BR')].join(' · ');
-    const row = h('div', { class: `row-item${it.key === histSel ? ' sel' : ''}` },
-      h('span', { class: `res ${known ? (win ? 'win' : 'lose') : ''}`, text: known ? (win ? 'V' : 'D') : '–' }),
+    const res = known ? (win ? 'win' : 'lose') : '';
+    const row = h('div', { class: `row-item ${res}${it.key === histSel ? ' sel' : ''}` },
+      h('span', { class: `res ${res}`, text: known ? (win ? 'V' : 'D') : '–', title: known ? t(win ? 'Vitória' : 'Derrota') : '' }),
       version && id ? h('img', { class: 'ic', src: champIcon(version, id), alt: '' }) : h('span', { class: 'ic' }),
       h('div', { style: 'min-width:0' }, h('div', { class: 'nm', text: champ }), h('div', { class: 'why', text: sub })),
       h('span', { class: 'why', text: g && me.stats.opScore ? `${me.stats.opScore}` : '' }));
@@ -1559,6 +1585,7 @@ function scoreboard(detail) {
 
 async function showHistoryItem(it) {
   if (it.kind === 'local') return showHistory(it.local.id);
+  setHero($('hist-head'), it.g.me.id);
   const box = $('hist-detail');
   box.replaceChildren(skel('list', 5), h('p', { class: 'muted pad', text: 'Carregando a partida no OP.GG…' }));
   const res = await window.overlay.opggReview(it.g.id, it.g.createdAt);
@@ -1639,6 +1666,7 @@ async function showHistory(id) {
   const r = await window.overlay.getHistory(id);
   const box = $('hist-detail');
   if (!r) { box.replaceChildren(h('p', { class: 'muted pad', text: 'Partida não encontrada.' })); return; }
+  setHero($('hist-head'), r.champion && r.champion.id);
   const f = r.final;
   const min = Math.max(1, r.duration / 60);
   const point = (p) => h('div', { class: 'h-point' }, h('b', { text: p.title }), h('span', { text: p.text }));
@@ -1667,12 +1695,7 @@ window.overlay.onPostgame((rec) => {
   showHistory(rec.id);
   setTimeout(() => loadHistory(true), 90 * 1000); // o OP.GG leva ~1 min para registrar a partida
 });
-$('tl-elo').value = tlElo;
-$('tl-elo').addEventListener('change', () => {
-  tlElo = $('tl-elo').value;
-  try { localStorage.setItem('tlElo', tlElo); } catch { /* sem storage */ }
-  tl = null; tlRoleButtons(); drawTierList(); loadTierList();
-});
+tlEloButtons();
 $('tl-search').addEventListener('input', drawTierList);
 $('tl-sort').addEventListener('change', drawTierList);
 $('tl-refresh').addEventListener('click', () => { tl = null; drawTierList(); loadTierList(true); });
@@ -1844,10 +1867,15 @@ function drawPatches() {
   const items = n.sections.filter((s) => s.kind === 'items').flatMap((s) => s.entities);
   const count = (list, v) => list.filter((e) => e.verdict === v).length;
   const myHits = champs.filter((e) => e.id && mine.has(e.id));
-  const stat = (num, label, cls = '') => h('div', { class: `pn-stat ${cls}` }, h('b', { text: String(num) }), h('span', { text: label }));
+  // cada número com um ícone: campeões (elmo), buff ▲, nerf ▼, ajuste ◆, itens (loja)
+  const stat = (num, label, cls, ico) => h('div', { class: `pn-stat ${cls}` }, h('span', { class: 'pn-si', 'aria-hidden': 'true' }, ico), h('b', { text: String(num) }), h('span', { text: label }));
+  // arte do topo: um campeão que mudou no patch (um dos seus, se houver), como no Perfil e no Histórico
+  const heroChamp = myHits[0] || champs.find((e) => e.verdict === 'buff' && e.id) || champs.find((e) => e.id);
+  setHero($('pn-head'), heroChamp ? heroChamp.id : null);
   $('pn-summary').replaceChildren(h('section', { class: 'card pn-sum' },
     h('div', { class: 'pn-stats' },
-      stat(champs.length, 'campeões'), stat(count(champs, 'buff'), 'buffs', 'up'), stat(count(champs, 'nerf'), 'nerfs', 'down'), stat(count(champs, 'ajuste'), 'ajustes', 'mid'), stat(items.length, 'itens')),
+      stat(champs.length, 'campeões', '', h('img', { src: 'img/nav/select.svg', alt: '' })), stat(count(champs, 'buff'), 'buffs', 'up', '▲'), stat(count(champs, 'nerf'), 'nerfs', 'down', '▼'),
+      stat(count(champs, 'ajuste'), 'ajustes', 'mid', '◆'), stat(items.length, 'itens', '', h('img', { src: 'img/nav/items.svg', alt: '' }))),
     h('div', { class: 'pn-myhits' },
       h('span', { class: 'muted small', text: myHits.length ? 'Seus campeões neste patch' : 'Nenhum dos seus campeões mudou neste patch' }),
       ...myHits.map((e) => {
@@ -1945,12 +1973,28 @@ function drawSkins() {
   body.replaceChildren(...drawCollectionTab(d));
 }
 
+/** Elo no topo do Perfil: emblema, divisão, PDL e vitórias (some se não houver elo). */
+function drawPfRank(s) {
+  const home = lastState && lastState.home && lastState.home.summoner;
+  const rk = (s && s.rank) || (home && home.rank) || null;
+  const box = $('pf-rank');
+  const ti = rk ? TIER_ORDER.indexOf(String(rk.tier || '').toUpperCase()) : -1;
+  box.hidden = ti < 0;
+  if (ti < 0) { box.replaceChildren(); return; }
+  const games = (rk.wins || 0) + (rk.losses || 0);
+  box.replaceChildren(rankEmblem(rk.tier, 'pf-rank-emb'), h('div', { class: 'pf-rank-t' },
+    h('b', { text: `${tierName(rk.tier)}${ti < 7 && DIVS.includes(rk.division) ? ` ${rk.division}` : ''}` }),
+    h('span', { text: tr('Ranqueada solo, {lp} PDL', { lp: rk.lp }) }),
+    games ? h('em', { text: `${rk.wins}V ${rk.losses}D · ${tr('{n}% de vitória', { n: Math.round((rk.wins / games) * 100) })}` }) : null));
+}
+
 function drawProfile() {
   if (page === 'skins') { drawSkins(); return; }
   const body = $('pf-body');
   const d = pf.data;
   const s = d && d.summoner;
   setHero($('pf-head'), d && d.mastery && d.mastery.main && d.mastery.main.id);
+  drawPfRank(s);
   $('pf-who').textContent = s ? `${s.gameName}${s.tagLine ? `#${s.tagLine}` : ''}` : t('Seu perfil');
   $('pf-title').textContent = t({ mastery: 'Sua maestria', style: 'Seu estilo de jogo', collection: 'Sua coleção' }[pf.tab]);
   if (!d || pf.loading) { body.replaceChildren(pfCard(null, brushLoader(), h('p', { class: 'muted pad', text: 'Lendo maestria, histórico e coleção no cliente…' }))); return; }
@@ -2203,7 +2247,8 @@ function skinGallery(d) {
   const tiles = list.slice(0, f.limit).map((x) => h('div', { class: `sk-tile${x.owned ? ' owned' : ''}`, title: `${x.name} · ${x.rarity}${x.chromas ? ` · ${x.chromas} cromas` : ''}` },
     h('img', { src: loadingUrl(x.champion, x.num), alt: '', loading: 'lazy' }),
     x.owned ? h('span', { class: 'sk-own', text: '✓ sua' }) : null,
-    h('div', { class: 'sk-info' }, rarTag(x.rarity), h('b', { text: x.name }), x.owned ? null : priceTag(x.price))));
+    // no cartão estreito o gacha vira só "Santuário" (o ícone já diz que é gacha) para caber numa linha
+    h('div', { class: 'sk-info' }, rarTag(x.rarity), h('b', { text: x.name }), x.owned ? null : priceTag(x.price, x.price && x.price.kind === 'gacha' ? t('Santuário') : undefined))));
   const more = list.length > f.limit ? h('button', { class: 'btn ghost sk-more', type: 'button', text: tr('Mostrar mais ({n} restantes)', { n: list.length - f.limit }) }) : null;
   if (more) more.addEventListener('click', () => { f.limit += 60; drawProfile(); });
   return pfCard(null,
@@ -2553,6 +2598,10 @@ function itemIco(id, cls = 'it-icon') {
   return icon(`${DD}/cdn/${v}/img/item/${id}.png`, cls, (itemById(id) || {}).name || String(id));
 }
 const itemById = (id) => itv.data && itv.data.items.find((x) => x.id === Number(id));
+/** Categoria do item pela receita: botas; básico (sem receita); épico (ainda vira outro); lendário (final). */
+const itTier = (x) => (x.cls === 'boots' ? 'boots' : !x.from.length ? 'basic' : x.into.length ? 'epic' : 'legend');
+const IT_TIER_PT = { legend: 'Lendário', epic: 'Épico', basic: 'Básico', boots: 'Botas' };
+const itGold = (g) => h('span', { class: 'it-gold' }, h('i', { class: 'coin', 'aria-hidden': 'true' }), document.createTextNode(`${g.toLocaleString('pt-BR')} g`));
 function drawItems() {
   const d = itv.data;
   $('it-cls').replaceChildren(...IT_CLS.map(([k, label]) => {
@@ -2569,8 +2618,8 @@ function drawItems() {
   list = list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : sort === 'cheap' ? (a, b) => a.gold - b.gold : (a, b) => b.gold - a.gold);
   if (!itv.sel || !list.some((x) => x.id === itv.sel)) itv.sel = list[0] ? list[0].id : null;
   $('it-grid').replaceChildren(...(list.length ? list.map((x) => {
-    const tile = h('div', { class: `it-tile${x.id === itv.sel ? ' on' : ''}` }, itemIco(x.id),
-      h('div', { class: 'it-tt' }, h('b', { text: x.name }), h('span', { class: 'muted small', text: `${x.gold.toLocaleString('pt-BR')} g` })));
+    const tile = h('div', { class: `it-tile it-${itTier(x)}${x.id === itv.sel ? ' on' : ''}` }, itemIco(x.id),
+      h('div', { class: 'it-tt' }, h('b', { text: x.name }), itGold(x.gold)));
     tile.addEventListener('click', () => { itv.sel = x.id; drawItems(); });
     return tile;
   }) : [emptyState(t('Nenhum item com esses filtros'), t('Tire um filtro para ver mais.'))]));
@@ -2579,14 +2628,17 @@ function drawItems() {
 function drawItemDetail(x) {
   const box = $('it-detail');
   if (!x) { box.replaceChildren(); return; }
+  const tier = itTier(x);
+  box.className = `card it-detail it-${tier}`;
   const icons = (ids) => h('div', { class: 'it-mini-row' }, ...ids.map((id) => {
     const el = itemIco(id, 'it-icon');
     el.addEventListener('click', () => { if (itemById(id)) { itv.sel = id; drawItems(); } });
     return el;
   }));
   box.replaceChildren(...[
+    h('span', { class: 'it-tier', text: IT_TIER_PT[tier] }),
     h('div', { class: 'it-dh' }, itemIco(x.id, 'it-big'), h('div', {}, h('h2', { text: x.name }),
-      h('div', { class: 'small' }, h('b', { class: 'gold', text: `${x.gold.toLocaleString('pt-BR')} g` }),
+      h('div', { class: 'small' }, itGold(x.gold),
         h('span', { class: 'muted', text: ` · ${tr('combinar {g} g', { g: x.base.toLocaleString('pt-BR') })} · ${tr('vende por {g} g', { g: x.sell.toLocaleString('pt-BR') })}` })))),
     x.plaintext ? h('p', { class: 'muted small', text: x.plaintext }) : null,
     h('p', { class: 'it-desc small', text: x.desc }),

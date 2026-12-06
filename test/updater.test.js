@@ -34,6 +34,16 @@ test('updater: erro vira mensagem amigável e check automático respeita a confi
   assert.equal(u.get().state, 'error');
 });
 
+test('updater: para os hooks antes de instalar, e instala mesmo se isso falhar', async () => {
+  const au = fake();
+  const order = [];
+  au.quitAndInstall = () => order.push('install');
+  const u = createUpdater({ autoUpdater: au, send() {}, beforeInstall: () => { order.push('stop'); throw new Error('hook travado'); } });
+  au.emit('update-downloaded', { version: '0.8.0' });
+  assert.equal(await u.install(), true);
+  assert.deepEqual(order, ['stop', 'install']);
+});
+
 test('updater: se saiu versão mais nova depois do download, instala direto a mais nova', async () => {
   const au = fake();
   const u = createUpdater({ autoUpdater: au, send() {} });

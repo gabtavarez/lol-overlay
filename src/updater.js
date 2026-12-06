@@ -3,7 +3,7 @@
  * estado simples para a UI: idle | checking | available | downloading | ready | none | error.
  * `autoUpdater` é injetável para teste.
  */
-function createUpdater({ autoUpdater, send, log = () => {}, isEnabled = () => true }) {
+function createUpdater({ autoUpdater, send, log = () => {}, isEnabled = () => true, beforeInstall = () => {} }) {
   let state = { state: 'idle', version: null, percent: 0, message: '' };
 
   const set = (patch) => {
@@ -62,6 +62,8 @@ function createUpdater({ autoUpdater, send, log = () => {}, isEnabled = () => tr
       } catch (err) {
         log(`reconferência antes de instalar falhou: ${err.message}`);
       }
+      // para hooks e motores antes: o app sai na hora e o instalador não precisa esperar por ele
+      try { beforeInstall(); } catch (err) { log(`antes de instalar: ${err.message}`); }
       // instala o que estiver baixado mesmo se a reconferência falhar
       autoUpdater.quitAndInstall(false, true);
       return true;

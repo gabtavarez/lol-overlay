@@ -51,6 +51,9 @@
 .st-seg button[aria-pressed="true"] { background: #333340; color: var(--text); font-weight: 600; }
 .st-seg .ico { display: inline-flex; } .st-seg .ico svg { width: 18px; height: 18px; }
 .st-seg button[aria-pressed="true"] .ico { color: var(--acc); }
+.st-seg .st-role { width: 18px; height: 18px; opacity: .6; transition: opacity .15s ease; }
+.st-seg button:hover .st-role { opacity: .85; }
+.st-seg button[aria-pressed="true"] .st-role { opacity: 1; filter: drop-shadow(0 0 4px rgba(143, 98, 255, .7)); }
 .st-seg small { color: var(--soft); font: 600 var(--t4) var(--f-display); } .st-seg small:empty { display: none; }
 .st-sel, .st-txt { height: 36px; min-width: 220px; padding: 0 11px; border: 1px solid var(--rule); border-radius: var(--r1); background: var(--raise); color: var(--text); font-size: var(--t3); }
 .st-sel option { background: var(--raise); }

@@ -46,7 +46,6 @@ const { championFit, mainRoleOf } = require('./fit');
 const { applyBlind } = require('./blind');
 const { diffChampion, verdict } = require('./patchDiff');
 const { createPatchNotes } = require('./patchNotes');
-const valorant = require('./valorant');
 const profileView = require('./profileView');
 const { tweakForMatchup, describeChanges } = require('./matchupTweaks');
 const { reviewMatch } = require('./matchReview');
@@ -1717,8 +1716,6 @@ function registerIpc() {
     }
   });
 
-  // VALORANT (protótipo): dados de exemplo até a Riot liberar a chave de produção com login Riot
-  ipcMain.handle('valorant:data', () => valorant.sampleData());
   ipcMain.handle('history:list', () => recorder.list().map((r) => ({ id: r.id, at: r.at, champion: r.champion, result: r.result, duration: r.duration, final: r.final, role: r.role, opponent: r.opponent, mode: r.mode, good: r.analysis.good.length, bad: r.analysis.bad.length })));
   ipcMain.handle('history:get', (_e, id) => {
     const rec = recorder.get(String(id));

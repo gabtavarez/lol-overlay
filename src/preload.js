@@ -56,7 +56,6 @@ contextBridge.exposeInMainWorld('overlay', {
   opggReview: (id, createdAt) => ipcRenderer.invoke('opgg:review', { id, createdAt }),
   onMatchesUpdated: (cb) => ipcRenderer.on('matches-updated', () => cb()),
   listHistory: () => ipcRenderer.invoke('history:list'),
-  valorantData: () => ipcRenderer.invoke('valorant:data'),
   getHistory: (id) => ipcRenderer.invoke('history:get', id),
   onPostgame: (cb) => ipcRenderer.on('postgame', (_e, r) => cb(r)),
   reportSpellMarks: (map) => ipcRenderer.send('overlay:spell-marks', map),

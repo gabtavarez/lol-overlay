@@ -39,13 +39,13 @@ function playerLabel(p) {
 
 let page = 'auto'; // 'auto' = segue a fase (início/champ select/partida); 'tierlist' | 'history' = abas fixas
 let lastView = 'waiting';
-const VIEWS = ['waiting', 'select', 'game', 'profile', 'skins', 'items', 'tierlist', 'history', 'patches', 'pro', 'settings', 'val-home', 'val-matches', 'val-agents', 'val-maps'];
+const VIEWS = ['waiting', 'select', 'game', 'profile', 'skins', 'items', 'tierlist', 'history', 'patches', 'pro', 'settings'];
 function showView(name) {
   if (name && name !== lastView && page === 'home') page = 'auto'; // mudou de fase (ex.: champ select -> partida): volta a seguir a fase
   if (name) lastView = name;
   const v = settingsOpen ? 'settings' : page === 'home' ? 'waiting' : page !== 'auto' ? page : lastView;
   for (const id of VIEWS) $(id).hidden = v !== id;
-  const navOf = { waiting: 'nav-home', select: 'nav-select', game: 'nav-game', profile: 'nav-profile', skins: 'nav-skins', items: 'nav-items', tierlist: 'nav-tier', history: 'nav-history', patches: 'nav-patches', pro: 'nav-pro', settings: 'gear', 'val-home': 'nav-val-home', 'val-matches': 'nav-val-matches', 'val-agents': 'nav-val-agents', 'val-maps': 'nav-val-maps' };
+  const navOf = { waiting: 'nav-home', select: 'nav-select', game: 'nav-game', profile: 'nav-profile', skins: 'nav-skins', items: 'nav-items', tierlist: 'nav-tier', history: 'nav-history', patches: 'nav-patches', pro: 'nav-pro', settings: 'gear' };
   for (const [view, id] of Object.entries(navOf)) $(id).classList.toggle('on', v === view);
   $('nav-select').querySelector('.live').hidden = lastView !== 'select';
   $('nav-game').querySelector('.live').hidden = lastView !== 'game';
@@ -1455,7 +1455,6 @@ function goPage(p) {
   if (p === 'patches') loadPatches();
   if (p === 'profile' || p === 'skins') loadProfile();
   if (p === 'items') loadItems();
-  if (p.startsWith('val-')) loadValorant(p); // VALORANT (valorantView.js)
 }
 $('nav-tier').addEventListener('click', () => goPage('tierlist'));
 $('nav-history').addEventListener('click', () => goPage('history'));

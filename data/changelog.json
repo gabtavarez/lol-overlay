@@ -1,5 +1,24 @@
 [
     {
+        "version": "0.61.1",
+        "title": "Prévia do VALORANT removida",
+        "items": [
+            "A prévia do VALORANT saiu do app; o Nexo volta a ser só para League of Legends."
+        ],
+        "en": {
+            "title": "VALORANT preview removed",
+            "items": [
+                "The VALORANT preview was removed; Nexo is back to League of Legends only."
+            ]
+        },
+        "es": {
+            "title": "Vista previa de VALORANT retirada",
+            "items": [
+                "Se quitó la vista previa de VALORANT; Nexo vuelve a ser solo para League of Legends."
+            ]
+        }
+    },
+    {
         "version": "0.61.0",
         "title": "Páginas novas e prévia do VALORANT",
         "items": [

@@ -3,14 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; font-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://cmsassets.rgpub.io https://media.valorant-api.com data:; style-src 'self'; script-src 'self'; frame-src 'self' file:">
+        content="default-src 'none'; font-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://cmsassets.rgpub.io data:; style-src 'self'; script-src 'self'; frame-src 'self' file:">
   <title>Nexo</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="select.css">
   <link rel="stylesheet" href="game.css">
   <link rel="stylesheet" href="champ.css">
-  <link rel="stylesheet" href="valorant.css">
 </head>
 <body>
   <header id="bar">
@@ -27,17 +26,6 @@
   </header>
 
   <aside id="side">
-    <div id="game-switch" class="game-switch" role="tablist" aria-label="Jogo">
-      <button id="gs-lol" class="gs-btn on" type="button" role="tab"><img src="img/nav/lol.svg" alt=""><span>LoL</span></button>
-      <button id="gs-val" class="gs-btn" type="button" role="tab"><img src="img/nav/val.svg" alt=""><span>Valorant</span></button>
-    </div>
-    <div id="side-val" class="side-nav" hidden>
-      <button id="nav-val-home" class="nav" type="button"><img class="ico nav-img" src="img/nav/profile.svg" alt=""><span>Visão geral</span></button>
-      <button id="nav-val-matches" class="nav" type="button"><img class="ico nav-img" src="img/nav/history.svg" alt=""><span>Partidas</span></button>
-      <button id="nav-val-agents" class="nav" type="button"><img class="ico nav-img" src="img/nav/agents.svg" alt=""><span>Agentes</span></button>
-      <button id="nav-val-maps" class="nav" type="button"><img class="ico nav-img" src="img/nav/maps.svg" alt=""><span>Mapas</span></button>
-    </div>
-    <div id="side-lol" class="side-nav">
     <button id="nav-home" class="nav on" type="button"><img class="ico nav-img" src="img/nav/home.png" alt=""><span>Início</span></button>
     <button id="nav-select" class="nav" type="button"><img class="ico nav-img" src="img/nav/select.svg" alt=""><span>Champ select</span><em class="live" hidden>AO VIVO</em></button>
     <button id="nav-game" class="nav" type="button"><img class="ico nav-img" src="img/nav/game.svg" alt=""><span>Partida</span><em class="live" hidden>AO VIVO</em></button>
@@ -47,7 +35,6 @@
     <button id="nav-tier" class="nav" type="button"><img class="ico nav-img" src="img/nav/tier.svg" alt=""><span>Tier list</span></button>
     <button id="nav-history" class="nav" type="button"><img class="ico nav-img" src="img/nav/history.svg" alt=""><span>Histórico</span></button>
     <button id="nav-patches" class="nav" type="button"><img class="ico nav-img" src="img/nav/patch.svg" alt=""><span>Patch notes</span></button>
-    </div>
     <span class="grow"></span>
     <button id="nav-pro" class="nav nav-pro" type="button"><img class="nav-logo" src="logo-n.png" alt=""><span>Pro</span></button>
     <button id="gear" class="nav" type="button"><img class="ico nav-img" src="img/nav/settings.svg" alt=""><span>Configurações</span></button>
@@ -336,51 +323,6 @@
       </div>
     </main>
 
-    <!-- VALORANT (protótipo, conteúdo em valorantView.js) -->
-    <main id="val-home" class="view val-view" hidden>
-      <div id="val-home-head" class="page-head">
-        <div>
-          <div class="eyebrow">VALORANT · Competitivo</div>
-          <h1 id="val-who">Visão geral</h1>
-        </div>
-      </div>
-      <div class="val-note"></div>
-      <div id="val-home-body"></div>
-    </main>
-    <main id="val-matches" class="view val-view" hidden>
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">VALORANT · Pós-partida</div>
-          <h1>Partidas</h1>
-        </div>
-      </div>
-      <div class="val-note"></div>
-      <div class="history-grid">
-        <section class="card"><div id="val-list" class="list"></div></section>
-        <section class="card" id="val-detail"><p class="muted pad">Escolha uma partida.</p></section>
-      </div>
-    </main>
-    <main id="val-agents" class="view val-view" hidden>
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">VALORANT · Estatísticas gerais</div>
-          <h1>Agentes</h1>
-        </div>
-        <div id="val-roles" class="seg"></div>
-      </div>
-      <div class="val-note"></div>
-      <div id="val-agents-body"></div>
-    </main>
-    <main id="val-maps" class="view val-view" hidden>
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">VALORANT · Estatísticas gerais</div>
-          <h1>Mapas</h1>
-        </div>
-      </div>
-      <div class="val-note"></div>
-      <div id="val-maps-body" class="val-maps"></div>
-    </main>
     <!-- Configurações (conteúdo em settingsView.js) -->
     <main id="settings" class="view" hidden>
       <div class="st-side">
@@ -409,6 +351,5 @@
   <script src="selectView.js"></script>
   <script src="renderer.js"></script>
   <script src="settingsView.js"></script>
-  <script src="valorantView.js"></script>
 </body>
 </html>

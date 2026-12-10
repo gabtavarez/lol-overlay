@@ -1,5 +1,24 @@
 [
     {
+        "version": "0.61.2",
+        "title": "Correções no champ select",
+        "items": [
+            "Itens iniciais lado a lado e teclas D/F visíveis nos feitiços do guia de campeão."
+        ],
+        "en": {
+            "title": "Champ select fixes",
+            "items": [
+                "Starting items side by side and clear D/F keys on the champion guide spells."
+            ]
+        },
+        "es": {
+            "title": "Arreglos en la selección de campeones",
+            "items": [
+                "Objetos iniciales lado a lado y teclas D/F visibles en los hechizos de la guía."
+            ]
+        }
+    },
+    {
         "version": "0.61.1",
         "title": "Prévia do VALORANT removida",
         "items": [

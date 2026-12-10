@@ -91,8 +91,10 @@ button.cs-cell.mine:hover { background: var(--raise2); }
 #select .g-trio { grid-template-columns: 1.35fr .9fr 1fr; gap: 22px; margin-top: 20px; border: 0; }
 #select .g-cell { gap: 9px; padding: 0; } #select .g-cell + .g-cell { border: 0; }
 #select .rc-key { box-shadow: none; }
-#select .spells-wrap { gap: 10px; }
+#select .spells-wrap { gap: 14px; }
 #select .sp-icon { width: 38px; height: 38px; border-radius: 8px; }
+/* tecla do feitiço como selo no canto do ícone (antes ficava minúscula embaixo, colada no "Flash no") */
+#select .sp .kbd { top: auto; bottom: -5px; left: auto; right: -5px; min-width: 17px; height: 17px; padding: 0 3px; border: 1px solid var(--line2); border-radius: 4px; background: #09090e; color: var(--text); font-size: 10px; font-weight: 700; line-height: 15px; }
 
 /* ordem de compra */
 #select .bp { display: flex; flex-wrap: wrap; gap: 8px 0; }
@@ -100,7 +102,9 @@ button.cs-cell.mine:hover { background: var(--raise2); }
 #select .bp-step { position: relative; display: flex; flex-direction: column; align-items: center; width: 88px; padding: 0; border: 0; background: none; text-align: center; }
 #select .bp-step + .bp-arr + .bp-step::before { content: ""; position: absolute; right: 50%; top: 21px; width: 100%; height: 2px; background: #3d3d49; }
 #select .bp-icons { position: relative; z-index: 1; display: flex; padding: 0 5px; background: var(--bg); }
-#select .bp-icons .it + .it { margin-left: -10px; }
+/* itens iniciais lado a lado: sobrepostos, o segundo escondia o primeiro */
+#select .bp-icons { gap: 4px; }
+#select .bp-step:has(.it + .it) { width: auto; min-width: 88px; padding: 0 4px; }
 #select .bp .it-icon { width: 44px; height: 44px; border-radius: 8px; }
 #select .bp-step.spike .it-icon { box-shadow: 0 0 0 2px var(--acc); outline: 0; }
 #select .bp-cap { margin-top: 5px; width: 100%; padding: 0 3px; color: var(--soft); font-size: 11.5px; line-height: 1.25; white-space: normal; text-align: center; }

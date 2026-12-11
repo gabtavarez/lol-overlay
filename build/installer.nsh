@@ -53,6 +53,20 @@
     ; dá tempo de o Windows soltar os arquivos do app
     Sleep 800
   ${endIf}
+  !ifndef BUILD_UNINSTALLER
+    ; O desinstalador gerado pelo electron-builder 26 termina com 0xC0000374 (corrupção de heap)
+    ; mesmo quando desinstala tudo certo. O instalador novo lê isso como falha, tenta de novo 5 vezes,
+    ; mostra "Não é possível fechar o Nexo" e, se cancelar, o app fica só numa pasta temporária.
+    ; Sem o UninstallString, uninstallOldVersion (que vem logo depois) não roda o desinstalador
+    ; antigo: os arquivos novos vão por cima da pasta atual, já com o app fechado, e o registro é
+    ; gravado de novo no fim. Fica aqui no fim para não apagar nada se o usuário cancelar acima.
+    DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    DeleteRegValue HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+      DeleteRegValue HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+    !endif
+  !endif
 !macroend
 
 ; Versões antigas instalavam como "LoL Overlay". Algumas máquinas ficaram com o registro na lista de

@@ -1,5 +1,24 @@
 [
     {
+        "version": "0.61.3",
+        "title": "Atualização sem travar",
+        "items": [
+            "Atualizar não mostra mais \"Não é possível fechar o Nexo\" nem apaga o app no meio."
+        ],
+        "en": {
+            "title": "Updates without getting stuck",
+            "items": [
+                "Updating no longer shows \"Cannot close Nexo\" or removes the app halfway through."
+            ]
+        },
+        "es": {
+            "title": "Actualización sin trabas",
+            "items": [
+                "Actualizar ya no muestra \"No se puede cerrar Nexo\" ni borra la app a mitad."
+            ]
+        }
+    },
+    {
         "version": "0.61.2",
         "title": "Correções no champ select",
         "items": [

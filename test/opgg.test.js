@@ -370,3 +370,26 @@ test('compras: não sugere a Lágrima de novo depois de fechar a Manamune', () =
   assert.ok(!ids.includes(3070), `não devia sugerir a Lágrima: ${ids}`);
   assert.ok(!ids.includes(3004), `não devia sugerir a Manamune: ${ids}`);
 });
+
+test('remote: quem pede durante uma busca em andamento também é avisado quando ela acaba', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-wait-'));
+  let release;
+  let calls = 0;
+  const client = { analysis: () => { calls += 1; return new Promise((r) => { release = r; }); } };
+  const remote = createRemoteData({ cacheDir: dir, isEnabled: () => true, client });
+  const seen = [];
+  const prefetch = () => seen.push('prefetch');
+  const screen = () => seen.push(`tela:${Boolean(remote.getBuild({ id: 'Quinn' }, 'middle'))}`);
+  const job = remote.ensureBuild({ id: 'Quinn' }, 'middle', prefetch);
+  remote.ensureBuild({ id: 'Quinn' }, 'middle', screen);
+  remote.ensureBuild({ id: 'Quinn' }, 'middle', screen); // repetido: um aviso só
+  release({ core: [1], rawCounters: {} });
+  await job;
+  assert.equal(calls, 1);
+  assert.deepEqual(seen, ['prefetch', 'tela:true']);
+  remote.flushSync();
+  fs.rmSync(dir, { recursive: true, force: true });
+});

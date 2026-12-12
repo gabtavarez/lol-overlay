@@ -1456,11 +1456,15 @@ function registerIpc() {
     return { ok: true };
   });
 
+  // um aviso fixo por campeão: pedidos repetidos durante a mesma busca não viram vários avisos
+  const guideNotify = new Map();
   ipcMain.handle('guide:get', (_e, championId) => {
     const champ = champById(championId);
     if (champ) {
       const role = lastRole || lcuState.myPosition;
-      const notify = () => send('guide-updated', { championId: String(championId) });
+      const id = String(championId);
+      if (!guideNotify.has(id)) guideNotify.set(id, () => send('guide-updated', { championId: id }));
+      const notify = guideNotify.get(id);
       remote.ensureBuild(champ, role, notify, 20);
       remote.ensureRunePages(champ, role, notify);
       const opp = laneEnemy();

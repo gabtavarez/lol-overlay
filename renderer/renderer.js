@@ -154,6 +154,17 @@ function brushLoader() {
 /** Vitória só ganha cor quando foge do normal: acima de 53% ou abaixo de 47%. */
 function wrTone(wr) { return wr == null ? '' : wr >= 0.53 ? 'up' : wr < 0.47 ? 'down' : ''; }
 
+/** Busca o guia do campeão na tela. Se ainda não há build (ou a busca falhou), tenta de novo sozinho. */
+let guideRetry = null;
+async function loadGuide(id) {
+  const g = await window.overlay.getGuide(id).catch(() => null);
+  if (shownId !== id) return; // trocou de campeão enquanto buscava
+  guide = g;
+  drawGuide();
+  clearTimeout(guideRetry);
+  if (!g) guideRetry = setTimeout(() => { if (shownId === id && !guide) loadGuide(id); }, 2500);
+}
+
 function renderGuide(state, picks) {
   const mine = state.me && state.me.champion;
   const mineId = mine ? mine.id : null;
@@ -186,9 +197,7 @@ function renderGuide(state, picks) {
     imported.runes = false; importedKey = null;
     imported.spells = false;
     els.impMsg.textContent = '';
-    window.overlay.getGuide(pickId).then((g) => {
-      if (shownId === pickId) { guide = g; drawGuide(); }
-    });
+    loadGuide(pickId);
   }
   // Inimigos novos (ou rota prevista mudou): recarrega o guia para o "Matchup contra" listar todos
   // e o modo automático achar o oponente de rota.
@@ -371,9 +380,8 @@ function rolePicker(root, onChange = null) {
     sel.disabled = true;
     await window.overlay.setRole(sel.value || null);
     if (onChange) return onChange();
-    guide = await window.overlay.getGuide(shownId);
     imported.runes = false; importedKey = null; imported.spells = false; variant = 0;
-    drawGuide();
+    await loadGuide(shownId);
   });
   return h('label', { class: 'role-pick-wrap' }, h('span', { text: 'Rota' }), sel);
 }
@@ -1015,12 +1023,16 @@ $('home-settings').addEventListener('click', () => els.gear.click());
 
 window.overlay.onAutoImport((r) => {
   els.impMsg.textContent = r.ok ? `✓ ${tr('{champ}: {what} importados automaticamente.', { champ: r.name, what: r.done.join(', ') })}` : tr('Importação automática de {champ} falhou: {err}', { champ: r.name, err: r.error });
-  if (r.ok && r.championId === shownId) {
+  if (!r.ok || r.championId !== shownId) return;
+  const mark = () => {
+    if (r.championId !== shownId || !guide) return;
     imported.runes = true;
     imported.spells = true;
     importedKey = guideKey();
     drawGuide();
-  }
+  };
+  // importou = a build já chegou: se a tela ainda está carregando, busca agora
+  if (guide) mark(); else loadGuide(shownId).then(mark);
 });
 
 /** Confirmação de importação: o botão vira "✓ Importado" com um pulso violeta e volta sozinho. */
@@ -1182,7 +1194,7 @@ els.opggEnemies.addEventListener('click', () => window.overlay.openMultisearch('
 window.overlay.onState(render);
 window.overlay.onStatus((s) => { els.status.textContent = t(s.text); });
 window.overlay.onGuideUpdated((p) => {
-  if (shownId && (p.championId === shownId || p.championId === '*')) window.overlay.getGuide(shownId).then((g) => { guide = g; drawGuide(); });
+  if (shownId && (p.championId === shownId || p.championId === '*')) loadGuide(shownId);
 });
 window.overlay.ready();
 

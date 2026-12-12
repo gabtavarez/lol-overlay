@@ -1,5 +1,24 @@
 [
     {
+        "version": "0.61.4",
+        "title": "Build sempre aparece no champ select",
+        "items": [
+            "O guia do campeão não fica mais preso em \"Carregando a build\" ao travar o pick."
+        ],
+        "en": {
+            "title": "Builds always show in champ select",
+            "items": [
+                "The champion guide no longer gets stuck on \"Loading the build\" after you lock in."
+            ]
+        },
+        "es": {
+            "title": "La build siempre aparece al elegir",
+            "items": [
+                "La guía del campeón ya no se queda en \"Cargando la build\" al fijar tu campeón."
+            ]
+        }
+    },
+    {
         "version": "0.61.3",
         "title": "Atualização sem travar",
         "items": [

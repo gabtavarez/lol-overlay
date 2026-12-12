@@ -31,6 +31,7 @@ function createRemoteData({ cacheDir, isEnabled, onStatus = () => {}, client = c
   const cache = readJson(file) || {};
   for (const k of ['tiers', 'builds', 'matchups', 'synergies', 'tierlist', 'scout', 'matches', 'details', 'otp', 'runes', 'tierlistElo', 'synlist', 'augments']) if (!cache[k]) cache[k] = {};
   const inflight = new Map();
+  const waiting = new Map(); // id -> quem quer saber quando a busca em andamento acabar
   const retryAfter = new Map();
   const failures = new Map(); // id -> mensagem do último erro (para a UI não ficar "carregando" pra sempre)
 
@@ -74,11 +75,14 @@ function createRemoteData({ cacheDir, isEnabled, onStatus = () => {}, client = c
   function refresh(bucket, key, fetcher, onDone, ttl = TTL_MS) {
     if (!isEnabled()) return Promise.resolve();
     const id = `${bucket}:${key}`;
-    if (inflight.has(id)) return inflight.get(id);
+    // busca já em andamento (ex.: pré-carregamento do champ select): entra na fila do aviso. Sem isso, a tela
+    // que pediu depois nunca sabia que a build chegou e ficava em "Carregando a build…".
+    if (inflight.has(id)) { if (onDone) waiting.get(id).add(onDone); return inflight.get(id); }
     const entry = cache[bucket][key];
     if (entry && Date.now() - entry.at < ttl) return Promise.resolve();
     if ((retryAfter.get(id) || 0) > Date.now()) return Promise.resolve();
 
+    waiting.set(id, new Set(onDone ? [onDone] : []));
     const job = (async () => {
       try {
         const isEmpty = (d) => !d || (typeof d === 'object' && !Object.keys(d).length);
@@ -108,7 +112,9 @@ function createRemoteData({ cacheDir, isEnabled, onStatus = () => {}, client = c
         }
       } finally {
         inflight.delete(id);
-        if (onDone) onDone();
+        const callbacks = waiting.get(id);
+        waiting.delete(id);
+        for (const cb of callbacks) cb();
       }
     })();
     inflight.set(id, job);

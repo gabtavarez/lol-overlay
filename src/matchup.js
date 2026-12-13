@@ -1,3 +1,5 @@
+const { withoutStarter } = require('./buildPath');
+
 const MIN_GAMES = 40; // abaixo disso o matchup tem pouca amostra: mantém a build geral
 
 /** Sobrepõe à build geral o que o guia de matchup traz, quando há amostra suficiente. */
@@ -14,7 +16,7 @@ function withMatchup(build, mu, enemyName) {
   if (mu.spells.length === 2) { out.spells = mu.spells; out.matchup.used.push('feitiços'); }
   if (mu.runes) { out.runes = mu.runes; out.matchup.used.push('runas'); }
   if (mu.skills.length) out.skills = mu.skills;
-  return out;
+  return withoutStarter(out);
 }
 
 module.exports = { withMatchup, MIN_GAMES };

@@ -1,5 +1,24 @@
 [
     {
+        "version": "0.61.5",
+        "title": "Sem item inicial repetido na build",
+        "items": [
+            "Um item do início, como o Lacre Sombrio, não aparece mais duas vezes na build."
+        ],
+        "en": {
+            "title": "No repeated starting item in builds",
+            "items": [
+                "A starting item, like Dark Seal, no longer shows up twice in the build."
+            ]
+        },
+        "es": {
+            "title": "Sin objeto inicial repetido",
+            "items": [
+                "Un objeto inicial, como el Sello Oscuro, ya no aparece dos veces en la build."
+            ]
+        }
+    },
+    {
         "version": "0.61.4",
         "title": "Build sempre aparece no champ select",
         "items": [

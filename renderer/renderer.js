@@ -446,6 +446,12 @@ function skillKeys(order) {
   return h('div', { class: 'sk-keys' }, ...prio.slice(0, 3).flatMap((k, i) => [i ? h('span', { class: 'sk-arr', text: '›' }) : null, h('span', { class: `sk-cap${i === 0 ? ' first' : ''}`, text: k })]).filter(Boolean));
 }
 
+/** Core sem o que já foi comprado no início (o OP.GG às vezes repete, ex.: Lacre Sombrio). */
+function coreAfterStart(items, starter) {
+  const rest = items.filter((it) => !(starter || []).some((s) => s.id === it.id));
+  return rest.length ? rest : items;
+}
+
 /** Caminho de compras em uma linha: início › itens (picos marcados). */
 function pathLine(starter, items, isBoot = () => false) {
   let legend = 0;
@@ -566,7 +572,8 @@ function drawGuide() {
     const bootIds = new Set(d.boots.flatMap((o) => o.items.map((it) => it.id)));
     const st = d.starters[0];
     const bt = d.boots[0];
-    const items = [c.items[0], ...(bt && !c.items.some((it) => bootIds.has(it.id)) ? bt.items : []), ...c.items.slice(1)];
+    const ci = coreAfterStart(c.items, st && st.items);
+    const items = [ci[0], ...(bt && !ci.some((it) => bootIds.has(it.id)) ? bt.items : []), ...ci.slice(1)];
     pathEl = pathLine(st ? st.items.map((it) => ({ ...it, count: 1 })) : [], items, (it) => bootIds.has(it.id));
     const r0 = d.runes[0];
     runesEl = r0 ? h('div', { class: 'rc' }, ...(r0.icons || []).slice(0, 1).map((x) => icon(ddImg(x.icon), 'rc-key', x.name)),
@@ -2496,10 +2503,11 @@ function drawLab(a) {
   const starterSel = d.starters[pk.starters || 0] || d.starters[0];
   const bootSel = d.boots[pk.boots || 0] || d.boots[0];
   if (starterSel) path.push(step(starterSel.items, t('Início')), arrow());
-  path.push(step([b.items[0]], t('1º item')));
+  const labCore = coreAfterStart(b.items, starterSel && starterSel.items);
+  path.push(step([labCore[0]], t('1º item')));
   const bootIds = new Set(d.boots.flatMap((o) => o.items.map((it) => it.id)));
   if (bootSel && !b.items.some((it) => bootIds.has(it.id))) path.push(arrow(), step(bootSel.items, t('Botas')));
-  for (const it of b.items.slice(1)) path.push(arrow(), step([it], ''));
+  for (const it of labCore.slice(1)) path.push(arrow(), step([it], ''));
   // 4º/5º/6º item escolhidos
   (d.slots || []).filter((sl) => sl.pos >= 4).forEach((sl) => {
     const o = sl.options[laterSel[sl.pos]];

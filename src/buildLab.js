@@ -1,3 +1,5 @@
+const { withoutStarter } = require('./buildPath');
+
 /**
  * Laboratório de builds: junta as listas de opções (núcleo, botas, iniciais, runas, feitiços, habilidades)
  * de um ou vários confrontos do OP.GG, somando partidas e vitórias, e ordena por "mais jogada" ou
@@ -71,7 +73,7 @@ function applyPatch(build, patch, chosen = {}) {
   if (!build || !patch) return build;
   const out = { ...build, matchup: null, chosen };
   for (const k of ['core', 'boots', 'starter', 'spells', 'skills', 'runes', 'later']) if (patch[k]) out[k] = patch[k];
-  return out;
+  return withoutStarter(out);
 }
 
 module.exports = { mergeOpts, rank, labView, minGames, cleanPatch, applyPatch };

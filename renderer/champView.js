@@ -90,7 +90,7 @@ function cvChosen(cv, g) {
   }
   const st = lab.starters && lab.starters[0];
   const bt = lab.boots && lab.boots[0];
-  return { core: b.items, boots: bt ? bt.items : [], starter: st ? st.items.map((it) => ({ ...it, count: 1 })) : g.starterCounts,
+  return { core: coreAfterStart(b.items, st ? st.items : g.starterCounts), boots: bt ? bt.items : [], starter: st ? st.items.map((it) => ({ ...it, count: 1 })) : g.starterCounts,
     spells: (lab.spells || []).slice(0, 2), finals: ChampLogic.finalOptions(lab.slots, [...b.items, ...(bt ? bt.items : [])].map((it) => it.id)), skills: lab.skills && lab.skills[0], source: 'lab' };
 }
 

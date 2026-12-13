@@ -23,3 +23,23 @@ test('fullBuild: core, botas, fechamento; 6 itens sem repetir', () => {
   assert.deepEqual(b.slice(0, 4), [1, 9, 2, 3]);
   assert.equal(new Set(b).size, b.length);
 });
+
+test('item inicial repetido no core (Lacre Sombrio da Katarina) aparece uma vez só', () => {
+  const { withoutStarter, laterItems } = require('../src/buildPath');
+  const { withMatchup } = require('../src/matchup');
+  const { applyPatch } = require('../src/buildLab');
+  const kata = { starter: [1082, 2031], core: [1082, 3100, 4645, 3157], boots: [3020], later: [[{ ids: [1082], pick: 0.9 }, { ids: [3135], pick: 0.5 }], [], []] };
+  const b = withoutStarter(kata);
+  assert.deepEqual(b.core, [3100, 4645, 3157]);
+  assert.deepEqual(fullBuild(b), [3100, 3020, 4645, 3157, 3135]);
+  assert.deepEqual(laterItems(b), [3135]);
+  assert.deepEqual(kata.core, [1082, 3100, 4645, 3157]); // não mexe no cache
+  const mu = { core: [1082, 3100, 3157], coreGames: 500, boots: [], spells: [], skills: [] };
+  assert.deepEqual(withMatchup(b, mu, 'LeBlanc').core, [3100, 3157]);
+  assert.deepEqual(applyPatch(b, { core: [1082, 4645], starter: [1082] }).core, [4645]);
+  // quem não começa com o Lacre continua com ele no core
+  const ring = { starter: [1056], core: [1082, 3100] };
+  assert.equal(withoutStarter(ring), ring);
+  // nunca deixa o core vazio
+  assert.deepEqual(withoutStarter({ starter: [1082], core: [1082] }).core, [1082]);
+});

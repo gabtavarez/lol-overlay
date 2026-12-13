@@ -4,6 +4,7 @@ const path = require('path');
 const { norm } = require('../util');
 const { createMcpClient } = require('./opggMcp');
 const { netFetch } = require('../netfetch');
+const { withoutStarter } = require('../buildPath');
 
 const RUNE_TIERS = ['EMERALD_PLUS', 'ALL', 'MASTER_PLUS', 'DIAMOND_PLUS', 'GOLD', 'PLATINUM_PLUS'];
 const TTL_MS = 12 * 3600 * 1000;
@@ -302,7 +303,7 @@ function createRemoteData({ cacheDir, isEnabled, onStatus = () => {}, client = c
     /** Build em cache (mesmo antiga) de um campeão numa rota, ou null. */
     getBuild(champ, role) {
       const e = champ && cache.builds[buildKey(champ, role)];
-      return e ? e.data : null;
+      return e ? withoutStarter(e.data) : null;
     },
 
     /**
